@@ -37,6 +37,19 @@ describe('parseCronJobCommand', () => {
     })
   })
 
+  it('should parse a POST body without swallowing later quoted arguments', () => {
+    const command = `select net.http_post( url:='https://example.com/api/endpoint', body:='{"payload":"ok"}'::jsonb, headers:='{"Authorization":"Bearer demo"}'::jsonb, timeout_milliseconds:=5000 );`
+    expect(parseCronJobCommand(command, REF)).toStrictEqual({
+      endpoint: 'https://example.com/api/endpoint',
+      method: 'POST',
+      httpHeaders: [{ name: 'Authorization', value: 'Bearer demo' }],
+      httpBody: '{"payload":"ok"}',
+      timeoutMs: 5000,
+      type: 'http_request',
+      snippet: command,
+    })
+  })
+
   it.each([
     { command: 'SELECT auth.jwt ()', schema: 'auth', functionName: 'jwt' },
     { command: 'SELECT auth.jwt ();', schema: 'auth', functionName: 'jwt' },

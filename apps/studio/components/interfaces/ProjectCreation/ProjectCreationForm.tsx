@@ -81,7 +81,13 @@ import { useLastVisitedOrganization } from '@/hooks/misc/useLastVisitedOrganizat
 import { useSelectedOrganizationQuery } from '@/hooks/misc/useSelectedOrganization'
 import { useSelectedOrganizationCreatedAtQuery } from '@/hooks/misc/useSelectedOrganizationCreatedAt'
 import { usePHFlag } from '@/hooks/ui/useFlag'
-import { DOCS_URL, PROJECT_STATUS, PROVIDERS, useDefaultProvider } from '@/lib/constants'
+import {
+  DOCS_URL,
+  PROJECT_STATUS,
+  PROVIDERS,
+  SUPERBASE2_ENABLED,
+  useDefaultProvider,
+} from '@/lib/constants'
 import { getInitialMigrationSQLFromGitHubRepo } from '@/lib/integration-utils'
 import { useProfile } from '@/lib/profile'
 import { trimSafeSqlFragment } from '@/lib/sql'
@@ -798,9 +804,28 @@ export const ProjectCreationForm = ({
             !isVercelIntegrationFlow && (
               <div key="panel-title">
                 <h1 className="text-base font-semibold">Create a new project</h1>
+                {/* Note: in SuperBase² mode most fields on this form (region, instance size,
+                    HA, cloud provider, db password) are ignored by the SB² create handler —
+                    they're hosted-cloud concepts. Rather than conditionally hiding fields
+                    (which would require rewriting the schema + defaults + child components),
+                    we just relabel the panel description so users know what actually gets
+                    used. Keeps upstream merge surface to a single block. */}
                 <p className="text-sm text-foreground-lighter text-balance">
-                  Your project will have its own dedicated instance and full Postgres database. An
-                  API will be set up so you can easily interact with your new database.
+                  {SUPERBASE2_ENABLED ? (
+                    <>
+                      Creates a new database on your shared Postgres instance. Only{' '}
+                      <strong>Project name</strong> is used — region, compute size, cloud provider,
+                      high availability, Postgres version, and the database password field are all{' '}
+                      <strong>ignored</strong> in self-hosted SuperBase² mode. The Postgres
+                      superuser password is whatever <code>POSTGRES_PASSWORD</code> is set to in
+                      your Coolify environment.
+                    </>
+                  ) : (
+                    <>
+                      Your project will have its own dedicated instance and full Postgres database.
+                      An API will be set up so you can easily interact with your new database.
+                    </>
+                  )}
                 </p>
               </div>
             )
