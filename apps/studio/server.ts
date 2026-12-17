@@ -5,11 +5,13 @@ import './instrument.server.mjs'
 import { wrapFetchWithSentry } from '@sentry/tanstackstart-react'
 import handler, { createServerEntry, type ServerEntry } from '@tanstack/react-start/server-entry'
 
-import { rewriteSb2Request } from '@/lib/superbase2/rewrites'
+import { handleSb2Request } from '@/lib/superbase2/rewrites'
 
 const requestHandler: ServerEntry = wrapFetchWithSentry({
   fetch(request: Request) {
-    return handler.fetch(rewriteSb2Request(request, process.env.NEXT_PUBLIC_BASE_PATH))
+    return handleSb2Request(request, process.env.NEXT_PUBLIC_BASE_PATH, async (sb2Request) =>
+      handler.fetch(sb2Request)
+    )
   },
 })
 

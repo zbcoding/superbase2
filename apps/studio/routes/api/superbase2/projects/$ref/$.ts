@@ -1,9 +1,8 @@
-import crypto from 'crypto'
 import path from 'path'
 import { createFileRoute } from '@tanstack/react-router'
 
-import { parseJsonBody } from '@/lib/api/apiHelpers'
 import type { ApiHandlerContext } from '@/lib/api/apiWrapper'
+import { logDrainsUnavailable } from '@/lib/superbase2/log-drains'
 import {
   getProject,
   isSuperBase2Enabled,
@@ -11,6 +10,10 @@ import {
   type MultiProject,
 } from '@/lib/superbase2/projects'
 import { createSb2Handlers } from '@/lib/superbase2/route'
+
+const LOG_DRAINS_PATH = /^analytics\/log-drains(\/.*)?$/
+// Org routes arrive here without the slug: `analytics/audit-log-drains...`
+const AUDIT_LOG_DRAINS_PATH = /^analytics\/audit-log-drains(\/.*)?$/
 
 /**
  * Catch-all handler for project sub-routes not explicitly handled by
@@ -48,59 +51,18 @@ async function handler({ request, params }: ApiHandlerContext) {
     return proxyPgMeta(request, project, subPath)
   }
 
-  // SQL snippet item lookup. Snippets aren't persisted server-side in
-  // multi-project self-hosted mode, so any specific id can't be found.
-  // Return 404 with the message Studio expects so /sql/[id] renders the
-  // "Unable to find snippet" admonition instead of an infinite spinner.
-  if (subPath.startsWith('content/item/')) {
-    if (request.method === 'GET' || request.method === 'DELETE') {
-      return Response.json({ code: 404, message: 'Content not found.' }, { status: 404 })
-    }
-    return Response.json({ data: null })
+  const logDrains = subPath.match(LOG_DRAINS_PATH)
+  if (logDrains) {
+    return logDrainsUnavailable(request, logDrains[1] ?? '')
   }
 
   // Return sensible defaults for known sub-routes that Studio may call
   switch (subPath) {
-    case 'api/rest':
-    case 'api/graphql':
-      // API endpoint info — return empty schema info
-      return Response.json({})
-
     case 'billing/addons':
       return Response.json({ selected_addons: [], available_addons: [] })
 
-    case 'content':
-      // SQL snippets / saved queries. Studio's content query spreads
-      // `data.data` expecting an array of snippets + optional cursor.
-      if (request.method === 'GET') {
-        return Response.json({ data: [], cursor: undefined })
-      }
-      if (request.method === 'POST') {
-        // Return the submitted content back so Studio thinks it was saved.
-        // In multi-project self-hosted mode, snippets aren't persisted server-side.
-        const body = await parseJsonBody<Record<string, unknown>>(request)
-        return Response.json({ data: { id: crypto.randomUUID(), ...body } }, { status: 201 })
-      }
-      return Response.json({ data: null })
-
-    case 'content/count':
-      return Response.json({ data: 0 })
-
-    case 'content/folders':
-      // Studio's useSQLSnippetFoldersQuery spreads `data.data` into each
-      // page and expects `{ folders: [], contents: [] }`. Returning an
-      // array here leaves `page.contents` undefined and crashes the SQL
-      // editor inside `allSnippetsInView` flatMap/filter.
-      return Response.json({ data: { folders: [], contents: [] }, cursor: undefined })
-
-    case 'run-lints':
-      return Response.json([])
-
     case 'infra-monitoring':
       return Response.json({ data: [] })
-
-    case 'api-keys/temporary':
-      return Response.json({ data: null })
 
     default:
       // For any other sub-route, return an empty object for GET,
@@ -118,6 +80,10 @@ async function handler({ request, params }: ApiHandlerContext) {
  * stock handlers.
  */
 function handleGenericCatchall(request: Request, subPath: string) {
+  const auditLogDrains = subPath.match(AUDIT_LOG_DRAINS_PATH)
+  if (auditLogDrains) {
+    return logDrainsUnavailable(request, auditLogDrains[1] ?? '')
+  }
   // Return safe defaults for known patterns
   if (subPath.includes('billing')) {
     return Response.json({ plan: { id: 'enterprise', name: 'Enterprise' } })
