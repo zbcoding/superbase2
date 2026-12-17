@@ -41,7 +41,7 @@ SuperBase² fixes this:
 
 SuperBase² is designed so that updating Supabase is painless:
 
-- **Zero modifications to existing Supabase files.** Every SuperBase² file is new — new directories, new API routes, new middleware, new compose files. Nothing in the original Supabase codebase is edited.
+- **Few modifications to existing Supabase files.** Almost all of SuperBase² is new files: new directories, new API routes, new compose files. The handful of upstream files it edits in place are listed in [`SB2_MODIFIED_FILES.md`](../../SB2_MODIFIED_FILES.md).
 - **`git pull` just works.** Because no upstream files are touched, pulling new Supabase releases won't cause merge conflicts. The only theoretical future conflict is if Supabase adds their own `middleware.ts` (they don't have one today) — and that would be a one-time, straightforward merge.
 - **Stock Docker images for all services.** Per-project services (GoTrue, PostgREST, Realtime, Storage, Edge Functions, postgres-meta) use the exact same official Supabase Docker images — no forks, no custom builds. When Supabase releases a new version, pull and restart. The Studio is the one exception: the SuperBase² API routes live inside it, so CI builds it from this fork and publishes `ghcr.io/zbcoding/superbase2-studio` (`:latest` from master, `:development` from development).
 - **Upgrade detection built in.** The `/sb2` dashboard checks Docker Hub for newer image tags and shows a banner when updates are available, along with the exact commands to run.
