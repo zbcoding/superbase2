@@ -243,6 +243,7 @@ import { Route as ApiSuperbase2ProjectsRefSplatRouteImport } from './routes/api/
 import { Route as ApiSuperbase2ProjectsRefDatabasesRouteImport } from './routes/api/superbase2/projects/$ref/databases'
 import { Route as ApiSuperbase2ProjectsRefKeysRouteImport } from './routes/api/superbase2/projects/$ref/keys'
 import { Route as ApiSuperbase2ProjectsRefLifecycleRouteImport } from './routes/api/superbase2/projects/$ref/lifecycle'
+import { Route as ApiSuperbase2ProjectsRefRunLintsRouteImport } from './routes/api/superbase2/projects/$ref/run-lints'
 import { Route as ApiSuperbase2ProjectsRefServicesRouteImport } from './routes/api/superbase2/projects/$ref/services'
 import { Route as ApiSuperbase2ProjectsRefSettingsRouteImport } from './routes/api/superbase2/projects/$ref/settings'
 import { Route as ApiV1ProjectsRefApiKeysRouteImport } from './routes/api/v1/projects/$ref/api-keys'
@@ -302,6 +303,9 @@ import { Route as ApiPlatformProjectsRefContentCountRouteImport } from './routes
 import { Route as ApiPlatformStorageRefBucketsIndexRouteImport } from './routes/api/platform/storage/$ref/buckets/index'
 import { Route as ApiPlatformStorageRefVectorBucketsIndexRouteImport } from './routes/api/platform/storage/$ref/vector-buckets/index'
 import { Route as ApiSuperbase2AuthRefUsersIndexRouteImport } from './routes/api/superbase2/auth/$ref/users/index'
+import { Route as ApiSuperbase2ProjectsRefApiKeysTemporaryRouteImport } from './routes/api/superbase2/projects/$ref/api-keys/temporary'
+import { Route as ApiSuperbase2ProjectsRefApiGraphqlRouteImport } from './routes/api/superbase2/projects/$ref/api/graphql'
+import { Route as ApiSuperbase2ProjectsRefApiRestRouteImport } from './routes/api/superbase2/projects/$ref/api/rest'
 import { Route as ApiSuperbase2ProjectsRefConfigIndexRouteImport } from './routes/api/superbase2/projects/$ref/config/index'
 import { Route as ApiSuperbase2ProjectsRefConfigPostgrestRouteImport } from './routes/api/superbase2/projects/$ref/config/postgrest'
 import { Route as ApiSuperbase2StorageRefBucketsIndexRouteImport } from './routes/api/superbase2/storage/$ref/buckets/index'
@@ -1619,6 +1623,12 @@ const ApiSuperbase2ProjectsRefLifecycleRoute =
     path: '/api/superbase2/projects/$ref/lifecycle',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSuperbase2ProjectsRefRunLintsRoute =
+  ApiSuperbase2ProjectsRefRunLintsRouteImport.update({
+    id: '/api/superbase2/projects/$ref/run-lints',
+    path: '/api/superbase2/projects/$ref/run-lints',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSuperbase2ProjectsRefServicesRoute =
   ApiSuperbase2ProjectsRefServicesRouteImport.update({
     id: '/api/superbase2/projects/$ref/services',
@@ -1970,6 +1980,24 @@ const ApiSuperbase2AuthRefUsersIndexRoute =
   ApiSuperbase2AuthRefUsersIndexRouteImport.update({
     id: '/api/superbase2/auth/$ref/users/',
     path: '/api/superbase2/auth/$ref/users/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSuperbase2ProjectsRefApiKeysTemporaryRoute =
+  ApiSuperbase2ProjectsRefApiKeysTemporaryRouteImport.update({
+    id: '/api/superbase2/projects/$ref/api-keys/temporary',
+    path: '/api/superbase2/projects/$ref/api-keys/temporary',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSuperbase2ProjectsRefApiGraphqlRoute =
+  ApiSuperbase2ProjectsRefApiGraphqlRouteImport.update({
+    id: '/api/superbase2/projects/$ref/api/graphql',
+    path: '/api/superbase2/projects/$ref/api/graphql',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSuperbase2ProjectsRefApiRestRoute =
+  ApiSuperbase2ProjectsRefApiRestRouteImport.update({
+    id: '/api/superbase2/projects/$ref/api/rest',
+    path: '/api/superbase2/projects/$ref/api/rest',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiSuperbase2ProjectsRefConfigIndexRoute =
@@ -2490,6 +2518,7 @@ export interface FileRoutesByFullPath {
   '/api/superbase2/projects/$ref/databases': typeof ApiSuperbase2ProjectsRefDatabasesRoute
   '/api/superbase2/projects/$ref/keys': typeof ApiSuperbase2ProjectsRefKeysRoute
   '/api/superbase2/projects/$ref/lifecycle': typeof ApiSuperbase2ProjectsRefLifecycleRoute
+  '/api/superbase2/projects/$ref/run-lints': typeof ApiSuperbase2ProjectsRefRunLintsRoute
   '/api/superbase2/projects/$ref/services': typeof ApiSuperbase2ProjectsRefServicesRoute
   '/api/superbase2/projects/$ref/settings': typeof ApiSuperbase2ProjectsRefSettingsRoute
   '/api/v1/projects/$ref/api-keys': typeof ApiV1ProjectsRefApiKeysRouteWithChildren
@@ -2547,6 +2576,9 @@ export interface FileRoutesByFullPath {
   '/api/platform/projects/$ref/api/rest': typeof ApiPlatformProjectsRefApiRestRoute
   '/api/platform/projects/$ref/config/postgrest': typeof ApiPlatformProjectsRefConfigPostgrestRoute
   '/api/platform/projects/$ref/content/count': typeof ApiPlatformProjectsRefContentCountRoute
+  '/api/superbase2/projects/$ref/api-keys/temporary': typeof ApiSuperbase2ProjectsRefApiKeysTemporaryRoute
+  '/api/superbase2/projects/$ref/api/graphql': typeof ApiSuperbase2ProjectsRefApiGraphqlRoute
+  '/api/superbase2/projects/$ref/api/rest': typeof ApiSuperbase2ProjectsRefApiRestRoute
   '/api/superbase2/projects/$ref/config/postgrest': typeof ApiSuperbase2ProjectsRefConfigPostgrestRoute
   '/api/v1/projects/$ref/api-keys/$id': typeof ApiV1ProjectsRefApiKeysIdRoute
   '/api/v1/projects/$ref/database/migrations': typeof ApiV1ProjectsRefDatabaseMigrationsRoute
@@ -2814,6 +2846,7 @@ export interface FileRoutesByTo {
   '/api/superbase2/projects/$ref/databases': typeof ApiSuperbase2ProjectsRefDatabasesRoute
   '/api/superbase2/projects/$ref/keys': typeof ApiSuperbase2ProjectsRefKeysRoute
   '/api/superbase2/projects/$ref/lifecycle': typeof ApiSuperbase2ProjectsRefLifecycleRoute
+  '/api/superbase2/projects/$ref/run-lints': typeof ApiSuperbase2ProjectsRefRunLintsRoute
   '/api/superbase2/projects/$ref/services': typeof ApiSuperbase2ProjectsRefServicesRoute
   '/api/superbase2/projects/$ref/settings': typeof ApiSuperbase2ProjectsRefSettingsRoute
   '/api/v1/projects/$ref/api-keys': typeof ApiV1ProjectsRefApiKeysRouteWithChildren
@@ -2871,6 +2904,9 @@ export interface FileRoutesByTo {
   '/api/platform/projects/$ref/api/rest': typeof ApiPlatformProjectsRefApiRestRoute
   '/api/platform/projects/$ref/config/postgrest': typeof ApiPlatformProjectsRefConfigPostgrestRoute
   '/api/platform/projects/$ref/content/count': typeof ApiPlatformProjectsRefContentCountRoute
+  '/api/superbase2/projects/$ref/api-keys/temporary': typeof ApiSuperbase2ProjectsRefApiKeysTemporaryRoute
+  '/api/superbase2/projects/$ref/api/graphql': typeof ApiSuperbase2ProjectsRefApiGraphqlRoute
+  '/api/superbase2/projects/$ref/api/rest': typeof ApiSuperbase2ProjectsRefApiRestRoute
   '/api/superbase2/projects/$ref/config/postgrest': typeof ApiSuperbase2ProjectsRefConfigPostgrestRoute
   '/api/v1/projects/$ref/api-keys/$id': typeof ApiV1ProjectsRefApiKeysIdRoute
   '/api/v1/projects/$ref/database/migrations': typeof ApiV1ProjectsRefDatabaseMigrationsRoute
@@ -3158,6 +3194,7 @@ export interface FileRoutesById {
   '/api/superbase2/projects/$ref/databases': typeof ApiSuperbase2ProjectsRefDatabasesRoute
   '/api/superbase2/projects/$ref/keys': typeof ApiSuperbase2ProjectsRefKeysRoute
   '/api/superbase2/projects/$ref/lifecycle': typeof ApiSuperbase2ProjectsRefLifecycleRoute
+  '/api/superbase2/projects/$ref/run-lints': typeof ApiSuperbase2ProjectsRefRunLintsRoute
   '/api/superbase2/projects/$ref/services': typeof ApiSuperbase2ProjectsRefServicesRoute
   '/api/superbase2/projects/$ref/settings': typeof ApiSuperbase2ProjectsRefSettingsRoute
   '/api/v1/projects/$ref/api-keys': typeof ApiV1ProjectsRefApiKeysRouteWithChildren
@@ -3215,6 +3252,9 @@ export interface FileRoutesById {
   '/api/platform/projects/$ref/api/rest': typeof ApiPlatformProjectsRefApiRestRoute
   '/api/platform/projects/$ref/config/postgrest': typeof ApiPlatformProjectsRefConfigPostgrestRoute
   '/api/platform/projects/$ref/content/count': typeof ApiPlatformProjectsRefContentCountRoute
+  '/api/superbase2/projects/$ref/api-keys/temporary': typeof ApiSuperbase2ProjectsRefApiKeysTemporaryRoute
+  '/api/superbase2/projects/$ref/api/graphql': typeof ApiSuperbase2ProjectsRefApiGraphqlRoute
+  '/api/superbase2/projects/$ref/api/rest': typeof ApiSuperbase2ProjectsRefApiRestRoute
   '/api/superbase2/projects/$ref/config/postgrest': typeof ApiSuperbase2ProjectsRefConfigPostgrestRoute
   '/api/v1/projects/$ref/api-keys/$id': typeof ApiV1ProjectsRefApiKeysIdRoute
   '/api/v1/projects/$ref/database/migrations': typeof ApiV1ProjectsRefDatabaseMigrationsRoute
@@ -3501,6 +3541,7 @@ export interface FileRouteTypes {
     | '/api/superbase2/projects/$ref/databases'
     | '/api/superbase2/projects/$ref/keys'
     | '/api/superbase2/projects/$ref/lifecycle'
+    | '/api/superbase2/projects/$ref/run-lints'
     | '/api/superbase2/projects/$ref/services'
     | '/api/superbase2/projects/$ref/settings'
     | '/api/v1/projects/$ref/api-keys'
@@ -3558,6 +3599,9 @@ export interface FileRouteTypes {
     | '/api/platform/projects/$ref/api/rest'
     | '/api/platform/projects/$ref/config/postgrest'
     | '/api/platform/projects/$ref/content/count'
+    | '/api/superbase2/projects/$ref/api-keys/temporary'
+    | '/api/superbase2/projects/$ref/api/graphql'
+    | '/api/superbase2/projects/$ref/api/rest'
     | '/api/superbase2/projects/$ref/config/postgrest'
     | '/api/v1/projects/$ref/api-keys/$id'
     | '/api/v1/projects/$ref/database/migrations'
@@ -3825,6 +3869,7 @@ export interface FileRouteTypes {
     | '/api/superbase2/projects/$ref/databases'
     | '/api/superbase2/projects/$ref/keys'
     | '/api/superbase2/projects/$ref/lifecycle'
+    | '/api/superbase2/projects/$ref/run-lints'
     | '/api/superbase2/projects/$ref/services'
     | '/api/superbase2/projects/$ref/settings'
     | '/api/v1/projects/$ref/api-keys'
@@ -3882,6 +3927,9 @@ export interface FileRouteTypes {
     | '/api/platform/projects/$ref/api/rest'
     | '/api/platform/projects/$ref/config/postgrest'
     | '/api/platform/projects/$ref/content/count'
+    | '/api/superbase2/projects/$ref/api-keys/temporary'
+    | '/api/superbase2/projects/$ref/api/graphql'
+    | '/api/superbase2/projects/$ref/api/rest'
     | '/api/superbase2/projects/$ref/config/postgrest'
     | '/api/v1/projects/$ref/api-keys/$id'
     | '/api/v1/projects/$ref/database/migrations'
@@ -4168,6 +4216,7 @@ export interface FileRouteTypes {
     | '/api/superbase2/projects/$ref/databases'
     | '/api/superbase2/projects/$ref/keys'
     | '/api/superbase2/projects/$ref/lifecycle'
+    | '/api/superbase2/projects/$ref/run-lints'
     | '/api/superbase2/projects/$ref/services'
     | '/api/superbase2/projects/$ref/settings'
     | '/api/v1/projects/$ref/api-keys'
@@ -4225,6 +4274,9 @@ export interface FileRouteTypes {
     | '/api/platform/projects/$ref/api/rest'
     | '/api/platform/projects/$ref/config/postgrest'
     | '/api/platform/projects/$ref/content/count'
+    | '/api/superbase2/projects/$ref/api-keys/temporary'
+    | '/api/superbase2/projects/$ref/api/graphql'
+    | '/api/superbase2/projects/$ref/api/rest'
     | '/api/superbase2/projects/$ref/config/postgrest'
     | '/api/v1/projects/$ref/api-keys/$id'
     | '/api/v1/projects/$ref/database/migrations'
@@ -4359,6 +4411,7 @@ export interface RootRouteChildren {
   ApiSuperbase2ProjectsRefDatabasesRoute: typeof ApiSuperbase2ProjectsRefDatabasesRoute
   ApiSuperbase2ProjectsRefKeysRoute: typeof ApiSuperbase2ProjectsRefKeysRoute
   ApiSuperbase2ProjectsRefLifecycleRoute: typeof ApiSuperbase2ProjectsRefLifecycleRoute
+  ApiSuperbase2ProjectsRefRunLintsRoute: typeof ApiSuperbase2ProjectsRefRunLintsRoute
   ApiSuperbase2ProjectsRefServicesRoute: typeof ApiSuperbase2ProjectsRefServicesRoute
   ApiSuperbase2ProjectsRefSettingsRoute: typeof ApiSuperbase2ProjectsRefSettingsRoute
   ApiV1ProjectsRefApiKeysRoute: typeof ApiV1ProjectsRefApiKeysRouteWithChildren
@@ -4371,6 +4424,9 @@ export interface RootRouteChildren {
   ApiPlatformProjectsRefApiRestRoute: typeof ApiPlatformProjectsRefApiRestRoute
   ApiPlatformProjectsRefConfigPostgrestRoute: typeof ApiPlatformProjectsRefConfigPostgrestRoute
   ApiPlatformProjectsRefContentCountRoute: typeof ApiPlatformProjectsRefContentCountRoute
+  ApiSuperbase2ProjectsRefApiKeysTemporaryRoute: typeof ApiSuperbase2ProjectsRefApiKeysTemporaryRoute
+  ApiSuperbase2ProjectsRefApiGraphqlRoute: typeof ApiSuperbase2ProjectsRefApiGraphqlRoute
+  ApiSuperbase2ProjectsRefApiRestRoute: typeof ApiSuperbase2ProjectsRefApiRestRoute
   ApiSuperbase2ProjectsRefConfigPostgrestRoute: typeof ApiSuperbase2ProjectsRefConfigPostgrestRoute
   ApiV1ProjectsRefDatabaseMigrationsRoute: typeof ApiV1ProjectsRefDatabaseMigrationsRoute
   ApiV1ProjectsRefTypesTypescriptRoute: typeof ApiV1ProjectsRefTypesTypescriptRoute
@@ -6059,6 +6115,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSuperbase2ProjectsRefLifecycleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/superbase2/projects/$ref/run-lints': {
+      id: '/api/superbase2/projects/$ref/run-lints'
+      path: '/api/superbase2/projects/$ref/run-lints'
+      fullPath: '/api/superbase2/projects/$ref/run-lints'
+      preLoaderRoute: typeof ApiSuperbase2ProjectsRefRunLintsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/superbase2/projects/$ref/services': {
       id: '/api/superbase2/projects/$ref/services'
       path: '/api/superbase2/projects/$ref/services'
@@ -6470,6 +6533,27 @@ declare module '@tanstack/react-router' {
       path: '/api/superbase2/auth/$ref/users'
       fullPath: '/api/superbase2/auth/$ref/users/'
       preLoaderRoute: typeof ApiSuperbase2AuthRefUsersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/superbase2/projects/$ref/api-keys/temporary': {
+      id: '/api/superbase2/projects/$ref/api-keys/temporary'
+      path: '/api/superbase2/projects/$ref/api-keys/temporary'
+      fullPath: '/api/superbase2/projects/$ref/api-keys/temporary'
+      preLoaderRoute: typeof ApiSuperbase2ProjectsRefApiKeysTemporaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/superbase2/projects/$ref/api/graphql': {
+      id: '/api/superbase2/projects/$ref/api/graphql'
+      path: '/api/superbase2/projects/$ref/api/graphql'
+      fullPath: '/api/superbase2/projects/$ref/api/graphql'
+      preLoaderRoute: typeof ApiSuperbase2ProjectsRefApiGraphqlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/superbase2/projects/$ref/api/rest': {
+      id: '/api/superbase2/projects/$ref/api/rest'
+      path: '/api/superbase2/projects/$ref/api/rest'
+      fullPath: '/api/superbase2/projects/$ref/api/rest'
+      preLoaderRoute: typeof ApiSuperbase2ProjectsRefApiRestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/superbase2/projects/$ref/config/': {
@@ -7661,6 +7745,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSuperbase2ProjectsRefKeysRoute: ApiSuperbase2ProjectsRefKeysRoute,
   ApiSuperbase2ProjectsRefLifecycleRoute:
     ApiSuperbase2ProjectsRefLifecycleRoute,
+  ApiSuperbase2ProjectsRefRunLintsRoute: ApiSuperbase2ProjectsRefRunLintsRoute,
   ApiSuperbase2ProjectsRefServicesRoute: ApiSuperbase2ProjectsRefServicesRoute,
   ApiSuperbase2ProjectsRefSettingsRoute: ApiSuperbase2ProjectsRefSettingsRoute,
   ApiV1ProjectsRefApiKeysRoute: ApiV1ProjectsRefApiKeysRouteWithChildren,
@@ -7678,6 +7763,11 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPlatformProjectsRefConfigPostgrestRoute,
   ApiPlatformProjectsRefContentCountRoute:
     ApiPlatformProjectsRefContentCountRoute,
+  ApiSuperbase2ProjectsRefApiKeysTemporaryRoute:
+    ApiSuperbase2ProjectsRefApiKeysTemporaryRoute,
+  ApiSuperbase2ProjectsRefApiGraphqlRoute:
+    ApiSuperbase2ProjectsRefApiGraphqlRoute,
+  ApiSuperbase2ProjectsRefApiRestRoute: ApiSuperbase2ProjectsRefApiRestRoute,
   ApiSuperbase2ProjectsRefConfigPostgrestRoute:
     ApiSuperbase2ProjectsRefConfigPostgrestRoute,
   ApiV1ProjectsRefDatabaseMigrationsRoute:

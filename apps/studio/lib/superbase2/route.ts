@@ -1,7 +1,7 @@
 import { guardSb2, guardSb2Project, requireAuth, type GuardResult } from './auth'
 import { createApiHandlers, type ApiHandler, type ApiHandlerContext } from '@/lib/api/apiWrapper'
 
-type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+type ApiMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /**
  * Which sb2 guard runs before the handler:

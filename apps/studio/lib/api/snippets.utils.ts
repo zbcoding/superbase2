@@ -8,6 +8,10 @@ import { z } from 'zod'
 import { getSearchParamsRecord } from './apiHelpers'
 import { generateDeterministicUuid } from './snippets.browser'
 import { SNIPPETS_DIR } from './snippets.constants'
+import { getSb2SnippetsDir } from '@/lib/superbase2/snippets-context'
+
+// sb2: each SuperBase² project keeps its snippets in its own folder
+const snippetsDir = () => getSb2SnippetsDir() ?? SNIPPETS_DIR
 
 type DeepPartial<T> = T extends object
   ? {
@@ -154,7 +158,7 @@ const sanitizeName = (name: string): string => {
 export async function getFilesystemEntries({
   includeContent = true,
 }: { includeContent?: boolean } = {}): Promise<FilesystemEntry[]> {
-  if (SNIPPETS_DIR === '') {
+  if (snippetsDir() === '') {
     throw new Error(
       'SNIPPETS_MANAGEMENT_FOLDER env var is not set. Please set it to use snippets properly.'
     )
@@ -162,9 +166,9 @@ export async function getFilesystemEntries({
 
   // Ensure the snippets directory exists
   try {
-    await fs.access(SNIPPETS_DIR)
+    await fs.access(snippetsDir())
   } catch {
-    await fs.mkdir(SNIPPETS_DIR, { recursive: true })
+    await fs.mkdir(snippetsDir(), { recursive: true })
   }
 
   const entries: FilesystemEntry[] = []
@@ -217,7 +221,7 @@ export async function getFilesystemEntries({
     }
   }
 
-  await readEntriesRecursively(SNIPPETS_DIR, null)
+  await readEntriesRecursively(snippetsDir(), null)
   return entries
 }
 
@@ -373,7 +377,7 @@ export async function saveSnippet(snippet: Snippet): Promise<Snippet> {
   const folderId = snippet.folder_id || null
   const folder = entries.find((f) => f.id === folderId && f.type === 'folder')
 
-  const folderPath = folder ? path.join(SNIPPETS_DIR, folder.name) : SNIPPETS_DIR
+  const folderPath = folder ? path.join(snippetsDir(), folder.name) : snippetsDir()
   const filePath = path.join(folderPath, `${snippetName}.sql`)
   await fs.writeFile(filePath, content || '', 'utf-8')
   const stats = await fs.stat(filePath)
@@ -395,7 +399,7 @@ export async function deleteSnippet(id: string): Promise<void> {
 
   const filename = `${found.name}.sql`
   const currentFolder = entries.find((f) => f.id === found.folderId && f.type === 'folder')
-  const paths = compact([SNIPPETS_DIR, currentFolder?.name, filename])
+  const paths = compact([snippetsDir(), currentFolder?.name, filename])
   const filePath = path.join(...paths)
 
   try {
@@ -481,7 +485,7 @@ export async function createFolder(_folderName: string): Promise<Folder> {
     throw new Error(`Folder with name ${folderName} already exists`)
   }
 
-  const folderPath = path.join(SNIPPETS_DIR, folderName)
+  const folderPath = path.join(snippetsDir(), folderName)
 
   await fs.mkdir(folderPath, { recursive: true })
   const newFolder = buildFolder(folderName)
@@ -501,7 +505,7 @@ export async function deleteFolder(id: string): Promise<void> {
     throw new Error(`Folder with id ${id} not found`)
   }
 
-  const folderPath = path.join(SNIPPETS_DIR, folder.name)
+  const folderPath = path.join(snippetsDir(), folder.name)
   try {
     await fs.rm(folderPath, { recursive: true, force: true })
   } catch (error) {
