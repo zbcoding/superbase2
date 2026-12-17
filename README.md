@@ -11,7 +11,6 @@ Run multiple database projects on a single Supabase deployment — one PostgreSQ
 
 <img width="1382" height="1889" alt="image" src="https://github.com/user-attachments/assets/4026c8c3-660d-4aa0-a4c2-88c11b728482" />
 
-
 ## What it does
 
 Self-hosted Supabase is hardcoded to a single project. If you want to run two apps (say, a main product and an internal tool), you'd normally need two full Supabase stacks — duplicating PostgreSQL, Kong, Studio, analytics, and everything else.
@@ -29,7 +28,7 @@ SuperBase² fixes this:
 
 SuperBase² is designed so that updating Supabase is painless:
 
-- **Minimal modifications to existing Supabase files.** The bulk of SuperBase² is new files in new directories. A small set of upstream Studio files are modified in-place to wire in the sb2 routing, auth, and per-project route handlers — they're all listed in [`SB2_MODIFIED_FILES.md`](./SB2_MODIFIED_FILES.md). The core integration point is `apps/studio/next.config.ts`, which adds the `SUPERBASE2_REWRITES` block that intercepts `/api/platform/**` and routes to the sb2 handlers.
+- **Minimal modifications to existing Supabase files.** The bulk of SuperBase² is new files in new directories. A small set of upstream Studio files are modified in-place to wire in the sb2 routing, auth, and per-project route handlers — they're all listed in [`SB2_MODIFIED_FILES.md`](./SB2_MODIFIED_FILES.md). The core integration point is `apps/studio/server.ts`, which runs the rewrites in `apps/studio/lib/superbase2/rewrites.ts` to route `/api/platform/**` to the sb2 handlers.
 - **`git pull` just works for nearly everything.** Because most upstream files are untouched, pulling new Supabase releases conflicts only on the small set listed in [`SB2_MODIFIED_FILES.md`](./SB2_MODIFIED_FILES.md). When resolving an upstream merge, scrutinize each file in that document — everything else can usually take-upstream safely.
 - **Stock Docker images for all services.** Per-project services (GoTrue, PostgREST, Realtime, Storage, Edge Functions, postgres-meta) use the exact same official Supabase Docker images — no forks, no custom builds. When Supabase releases a new version, pull and restart. The Studio is the one exception: it must be built from this fork's source because the SuperBase² API routes live inside it.
 - **Upgrade detection built in.** The `/sb2` dashboard checks Docker Hub for newer image tags and shows a banner when updates are available, along with the exact commands to run.
@@ -91,6 +90,7 @@ cd superbase2/docker/superbase2
 ```
 
 The install script handles everything interactively:
+
 1. Checks prerequisites (Docker, openssl)
 2. Generates all secrets
 3. Asks for your domain (or defaults to localhost)
@@ -115,9 +115,11 @@ Coolify expects a single compose file — it does not support the multi-file `-f
 4. Base directory: `/docker`
 5. Docker Compose Location: `/docker/docker-compose.coolify.yml`
 6. Coolify shows all the environment variables from Supabase's `.env.example` in its GUI. Generate secrets locally and fill them in:
+
    ```bash
    cd docker && sh utils/generate-keys.sh
    ```
+
    Update at minimum:
    - `SUPABASE_PUBLIC_URL` — your Coolify domain for Kong (e.g. `https://api.supabase.example.com`)
    - `API_EXTERNAL_URL` — exact same domain URL as above
@@ -211,7 +213,7 @@ import { createClient } from '@supabase/supabase-js'
 
 const supabase = createClient(
   'https://your-domain.com/project/<ref>',
-  '<anon-key>'  // from: ./superbase2.sh client-config <name>
+  '<anon-key>' // from: ./superbase2.sh client-config <name>
 )
 ```
 
@@ -233,20 +235,20 @@ curl http://localhost:8000/api/superbase2/upgrade
 
 SuperBase² adds these new files and directories:
 
-| File | Purpose |
-|------|---------|
-| `apps/studio/lib/superbase2/` | Project manifest reader/writer, DB provisioning, response shape helpers |
-| `apps/studio/pages/api/superbase2/` | API routes for project CRUD, org listing, upgrade checks |
-| `apps/studio/pages/sb2/` | SB2 dashboard UI (amber-themed, distinct from Supabase green) |
-| `docker/superbase2/superbase2.sh` | CLI for creating/managing projects and per-project containers |
-| `docker/superbase2/templates/` | Docker Compose and Kong config templates for per-project services |
-| `docker/docker-compose.superbase2.yml` | Overlay that enables SB2 on the Studio container |
-| `docker/docker-compose.coolify.yml` | Pre-merged single compose file for Coolify (base + overlay combined) |
-| `docker/superbase2/docker-compose.standalone.yml` | All-in-one merged file for standalone deployment without the upstream Supabase stack |
+| File                                                                          | Purpose                                                                              |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `apps/studio/lib/superbase2/`                                                 | Project manifest reader/writer, DB provisioning, response shape helpers              |
+| `apps/studio/routes/api/superbase2/`                                          | API routes for project CRUD, org listing, upgrade checks                             |
+| `apps/studio/routes/sb2.tsx`, `apps/studio/components/interfaces/SuperBase2/` | SB2 dashboard UI (amber-themed, distinct from Supabase green)                        |
+| `docker/superbase2/superbase2.sh`                                             | CLI for creating/managing projects and per-project containers                        |
+| `docker/superbase2/templates/`                                                | Docker Compose and Kong config templates for per-project services                    |
+| `docker/docker-compose.superbase2.yml`                                        | Overlay that enables SB2 on the Studio container                                     |
+| `docker/docker-compose.coolify.yml`                                           | Pre-merged single compose file for Coolify (base + overlay combined)                 |
+| `docker/superbase2/docker-compose.standalone.yml`                             | All-in-one merged file for standalone deployment without the upstream Supabase stack |
 
 It also modifies a small number of upstream Studio files — see [`SB2_MODIFIED_FILES.md`](./SB2_MODIFIED_FILES.md) for the authoritative list.
 
-The key integration point is `apps/studio/next.config.ts`. When `SUPERBASE2_ENABLED` is on, the `SUPERBASE2_REWRITES` block intercepts requests to `/api/platform/projects`, `/api/platform/organizations/*/projects`, `/api/platform/profile`, plus per-project `/api/platform/{auth,storage,pg-meta}/[ref]/**` routes, rewriting them to the SB2 API routes. The SB2 routes read from a shared `projects.json` manifest and per-project containers instead of returning the hardcoded single default project.
+The key integration point is `apps/studio/server.ts`. When `SUPERBASE2_ENABLED` is on, the rewrites in `lib/superbase2/rewrites.ts` intercept requests to `/api/platform/projects`, `/api/platform/organizations/*/projects`, `/api/platform/profile`, plus per-project `/api/platform/{auth,storage}/[ref]/**` routes, rewriting them to the SB2 API routes. The pg-meta query route is made project-aware in place. The SB2 routes read from a shared `projects.json` manifest and per-project containers instead of returning the hardcoded single default project.
 
 The existing Studio UI components — project switcher, command palette, project cards — all work unmodified because the SB2 API routes return the exact same response shapes that the Supabase Cloud API uses.
 

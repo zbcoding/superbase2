@@ -204,7 +204,8 @@ function LogDrainsSettings() {
   )
 
   // [kemal]: Ordinarily the page header would be bundled with the settings layout, however in this case we need access to some bits for the "Add destination" button to render as part of the page header.
-  if (!isLoadingEntitlement && hasAccessToLogDrains) {
+  // sb2: also render the page header while the entitlement check loads, so the page doesn't reflow from bare content to the header layout
+  if (isLoadingEntitlement || hasAccessToLogDrains) {
     return (
       <>
         <PageHeader>

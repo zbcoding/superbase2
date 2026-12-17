@@ -13,7 +13,7 @@ import { useEnabledIdentityProviders } from '@/hooks/misc/useEnabledIdentityProv
 import { useHydratedQuery } from '@/hooks/misc/useHydratedQuery'
 import { useInboundBranding } from '@/hooks/misc/useInboundBranding'
 import { useIsFeatureEnabled } from '@/hooks/misc/useIsFeatureEnabled'
-import { IS_PLATFORM } from '@/lib/constants'
+import { IS_PLATFORM, SUPERBASE2_ENABLED } from '@/lib/constants'
 import { getSignUpReturnTo } from '@/lib/gotrue'
 import { buildStudioPageTitle } from '@/lib/page-title'
 
@@ -73,8 +73,13 @@ function SignInPage() {
 
   useEffect(() => {
     if (!IS_PLATFORM) {
-      // on selfhosted instance just redirect to projects page
-      void navigate({ to: '/project/$ref', params: { ref: 'default' }, replace: true })
+      // on selfhosted instance just redirect to projects page.
+      // SB2 has no `default` ref so route to org home instead of /project/default.
+      if (SUPERBASE2_ENABLED) {
+        void navigate({ to: '/organizations', replace: true })
+      } else {
+        void navigate({ to: '/project/$ref', params: { ref: 'default' }, replace: true })
+      }
     }
   }, [navigate])
 

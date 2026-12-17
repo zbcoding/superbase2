@@ -5,7 +5,7 @@
 SuperBase² is a fork of [supabase/supabase](https://github.com/supabase/supabase).
 This policy covers the SuperBase² code only — the multi-project provisioning
 under `docker/superbase2/`, the sb2 API handlers under
-`apps/studio/pages/api/superbase2/`, and the sb2 additions to Studio.
+`apps/studio/routes/api/superbase2/`, and the sb2 additions to Studio.
 
 Vulnerabilities in upstream Supabase itself should go to Supabase, not here:
 https://github.com/supabase/.github/blob/main/SECURITY.md

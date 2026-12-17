@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import type { VercelConfig } from '@vercel/config/v1'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   getMaintenanceRedirects,
@@ -285,10 +285,13 @@ describe('matchRedirect query/hash preservation', () => {
       destination: '/org',
       permanent: false,
     })
+    // sb2: the plain self-hosted table only applies with SuperBase² off
+    vi.stubEnv('NEXT_PUBLIC_SUPERBASE2_ENABLED', 'false')
     expect(matchRedirect({ pathname: '/', search: {}, isPlatform: false })).toEqual({
       destination: '/project/default',
       permanent: false,
     })
+    vi.unstubAllEnvs()
   })
 
   it('still returns null for non-matching paths', () => {

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { createAuthSenderHandlers } from '@/lib/api/self-hosted/auth-senders'
+import { createSb2AuthSenderHandlers } from '@/lib/superbase2/auth-senders'
 
 export const Route = createFileRoute('/api/platform/auth/$ref/recover')({
-  server: { handlers: createAuthSenderHandlers('recover', 'email') },
+  server: { handlers: createSb2AuthSenderHandlers('recover', 'email', 'auth') },
 })

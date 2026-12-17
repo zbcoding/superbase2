@@ -2,9 +2,9 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { parseJsonBody } from '@/lib/api/apiHelpers'
-import { createApiHandlers } from '@/lib/api/apiWrapper'
-import { selfHostedSupabaseAdmin as supabase } from '@/lib/api/self-hosted-admin'
-import { storageErrorResponse } from '@/lib/api/self-hosted/storage'
+import { getStorageErrorStatus, storageErrorResponse } from '@/lib/api/self-hosted/storage'
+import { createSb2Handlers } from '@/lib/superbase2/route'
+import { getStorageClient } from '@/lib/superbase2/storage-client'
 
 // Invalid values are dropped rather than rejected
 const listBucketsQuerySchema = z.object({
@@ -24,41 +24,59 @@ interface CreateBucketBody {
 
 export const Route = createFileRoute('/api/platform/storage/$ref/buckets/')({
   server: {
-    handlers: createApiHandlers({
-      GET: async ({ request }) => {
-        const { limit, offset, search, sortColumn, sortOrder } = listBucketsQuerySchema.parse(
-          Object.fromEntries(new URL(request.url).searchParams)
-        )
+    handlers: createSb2Handlers(
+      {
+        GET: async ({ request, params }) => {
+          const supabase = getStorageClient(params.ref)
+          const { limit, offset, search, sortColumn, sortOrder } = listBucketsQuerySchema.parse(
+            Object.fromEntries(new URL(request.url).searchParams)
+          )
 
-        // Only pass keys that are set: storage-js serializes a present undefined value as 'undefined'
-        const { data, error } = await supabase.storage.listBuckets({
-          ...(limit ? { limit } : {}),
-          ...(offset ? { offset } : {}),
-          ...(search ? { search } : {}),
-          ...(sortColumn ? { sortColumn } : {}),
-          ...(sortOrder ? { sortOrder } : {}),
-        })
-        if (error) return storageErrorResponse(error, 500)
+          // Only pass keys that are set: storage-js serializes a present undefined value as 'undefined'
+          const { data, error } = await supabase.storage.listBuckets({
+            ...(limit ? { limit } : {}),
+            ...(offset ? { offset } : {}),
+            ...(search ? { search } : {}),
+            ...(sortColumn ? { sortColumn } : {}),
+            ...(sortOrder ? { sortOrder } : {}),
+          })
+          if (error) {
+            // sb2: log + surface name/status so per-project storage failures are diagnosable
+            console.error('[SB2] listBuckets failed for ref', params.ref, error)
+            return Response.json(
+              {
+                error: {
+                  message: error.message || 'Internal Server Error',
+                  name: error.name,
+                  status: (error as { status?: number }).status,
+                },
+              },
+              { status: getStorageErrorStatus(error, 500) }
+            )
+          }
 
-        return Response.json(data)
+          return Response.json(data)
+        },
+        POST: async ({ request, params }) => {
+          const supabase = getStorageClient(params.ref)
+          const {
+            id,
+            public: isPublicBucket,
+            allowed_mime_types: allowedMimeTypes,
+            file_size_limit: fileSizeLimit,
+          } = await parseJsonBody<CreateBucketBody>(request)
+
+          const { data, error } = await supabase.storage.createBucket(id, {
+            public: isPublicBucket,
+            allowedMimeTypes,
+            fileSizeLimit,
+          })
+          if (error) return storageErrorResponse(error)
+
+          return Response.json(data)
+        },
       },
-      POST: async ({ request }) => {
-        const {
-          id,
-          public: isPublicBucket,
-          allowed_mime_types: allowedMimeTypes,
-          file_size_limit: fileSizeLimit,
-        } = await parseJsonBody<CreateBucketBody>(request)
-
-        const { data, error } = await supabase.storage.createBucket(id, {
-          public: isPublicBucket,
-          allowedMimeTypes,
-          fileSizeLimit,
-        })
-        if (error) return storageErrorResponse(error)
-
-        return Response.json(data)
-      },
-    }),
+      { guard: 'auth' }
+    ),
   },
 })

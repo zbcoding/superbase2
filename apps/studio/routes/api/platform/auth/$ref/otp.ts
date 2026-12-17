@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { createAuthSenderHandlers } from '@/lib/api/self-hosted/auth-senders'
+import { createSb2AuthSenderHandlers } from '@/lib/superbase2/auth-senders'
 
 export const Route = createFileRoute('/api/platform/auth/$ref/otp')({
-  server: { handlers: createAuthSenderHandlers('otp', 'phone') },
+  server: { handlers: createSb2AuthSenderHandlers('otp', 'phone', 'auth') },
 })

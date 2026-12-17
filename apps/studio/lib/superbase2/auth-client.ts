@@ -1,5 +1,4 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
-import type { NextApiRequest } from 'next'
 
 import { getProject, isSuperBase2Enabled, isValidProjectRef } from './projects'
 
@@ -12,16 +11,14 @@ import { getProject, isSuperBase2Enabled, isValidProjectRef } from './projects'
  * against the main-stack `SUPABASE_URL` + `SUPABASE_SERVICE_KEY`, which writes
  * users into the shared `postgres` DB instead of the per-project DB.
  */
-export function getAuthClient(req: NextApiRequest): SupabaseClient {
-  const client = getSuperbase2AuthClient(req)
+export function getAuthClient(ref: string | undefined): SupabaseClient {
+  const client = getSuperbase2AuthClient(ref)
   if (client) return client
 
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!)
 }
 
-export function getSuperbase2AuthClient(req: NextApiRequest): SupabaseClient | undefined {
-  const ref = typeof req.query.ref === 'string' ? req.query.ref : undefined
-
+export function getSuperbase2AuthClient(ref: string | undefined): SupabaseClient | undefined {
   if (isSuperBase2Enabled() && ref && isValidProjectRef(ref)) {
     const project = getProject(ref)
     if (project) {
@@ -38,8 +35,8 @@ export function getSuperbase2AuthClient(req: NextApiRequest): SupabaseClient | u
  * fetch-based handlers (invite/magiclink/otp/recover) that don't go through
  * supabase-js.
  */
-export function getAuthEndpoint(req: NextApiRequest): { url: string; serviceKey: string } {
-  const endpoint = getSuperbase2AuthEndpoint(req)
+export function getAuthEndpoint(ref: string | undefined): { url: string; serviceKey: string } {
+  const endpoint = getSuperbase2AuthEndpoint(ref)
   if (endpoint) return endpoint
 
   return {
@@ -48,9 +45,9 @@ export function getAuthEndpoint(req: NextApiRequest): { url: string; serviceKey:
   }
 }
 
-export function getSuperbase2AuthEndpoint(req: NextApiRequest): { url: string; serviceKey: string } | undefined {
-  const ref = typeof req.query.ref === 'string' ? req.query.ref : undefined
-
+export function getSuperbase2AuthEndpoint(
+  ref: string | undefined
+): { url: string; serviceKey: string } | undefined {
   if (isSuperBase2Enabled() && ref && isValidProjectRef(ref)) {
     const project = getProject(ref)
     if (project) {

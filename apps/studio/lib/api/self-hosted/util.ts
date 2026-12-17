@@ -1,5 +1,4 @@
 import crypto from 'crypto-js'
-import type { NextApiRequest } from 'next'
 
 import {
   ENCRYPTION_KEY,
@@ -38,14 +37,4 @@ export function getConnectionString({
   const database = project?.db ?? POSTGRES_DATABASE
 
   return `postgresql://${postgresUser}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${database}`
-}
-
-/**
- * Adds an `x-connection-encrypted` header carrying a per-project connection
- * string so pg-meta queries the correct DB for the current `[ref]` route.
- * Falls back to the env-configured DB when no SuperBase² manifest is present.
- */
-export function withConnectionHeader(req: NextApiRequest, headers: Record<string, any>) {
-  const connectionString = getConnectionString({ ref: req.query.ref, readOnly: false })
-  return { ...headers, 'x-connection-encrypted': encryptString(connectionString) }
 }

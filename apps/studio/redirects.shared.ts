@@ -6,6 +6,8 @@
 // `permanent`, optional `has`). Vercel doesn't apply the basePath, so
 // `vercel.ts` prefixes it.
 
+import { isSb2Enabled, SB2_SELF_HOSTED_REDIRECTS } from './lib/superbase2/redirects'
+
 export interface StudioRedirect {
   source: string
   destination: string
@@ -561,7 +563,11 @@ export function matchRedirect(input: {
   }
 
   const ordered = [
-    ...(isPlatform ? PLATFORM_REDIRECTS : SELF_HOSTED_REDIRECTS),
+    ...(isPlatform
+      ? PLATFORM_REDIRECTS
+      : isSb2Enabled()
+        ? SB2_SELF_HOSTED_REDIRECTS
+        : SELF_HOSTED_REDIRECTS),
     ...SHARED_REDIRECTS,
   ]
   for (const rule of ordered) {

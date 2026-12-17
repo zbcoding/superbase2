@@ -6,8 +6,6 @@
  * UI components work without modification.
  */
 
-import type { NextApiRequest } from 'next'
-
 import type { MultiProject } from './projects'
 
 function getPublicUrl(): URL {
@@ -20,12 +18,12 @@ function getDbVersion(): string {
 
 /** Clamp pagination params to safe ranges. */
 export function clampPagination(
-  req: NextApiRequest,
+  searchParams: URLSearchParams,
   defaults: { limit: number; offset: number } = { limit: 100, offset: 0 }
 ) {
-  // Next.js can parse repeated query params as string[], pick the first element.
-  const limitStr = Array.isArray(req.query.limit) ? req.query.limit[0] : req.query.limit
-  const offsetStr = Array.isArray(req.query.offset) ? req.query.offset[0] : req.query.offset
+  // Repeated query params: URLSearchParams.get returns the first value.
+  const limitStr = searchParams.get('limit') ?? undefined
+  const offsetStr = searchParams.get('offset') ?? undefined
   // Use ?? instead of || so that an explicit limit=0 is clamped to 1 rather than
   // falling back to the default (parseInt("0") is 0, which is falsy with ||).
   const parsedLimit = parseInt(limitStr ?? String(defaults.limit), 10)

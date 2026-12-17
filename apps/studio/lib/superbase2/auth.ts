@@ -19,89 +19,69 @@
  */
 
 import crypto from 'crypto'
-import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { getProject, isSuperBase2Enabled, isValidProjectRef } from './projects'
+
+/**
+ * Outcome of a guard: either a rejection to return as-is, or permission to
+ * proceed, optionally with a Set-Cookie value to attach to the response.
+ */
+export type GuardResult = { reject: Response } | { reject?: undefined; setCookie?: string }
+
+const PASS: GuardResult = {}
+
+function reject(status: number, message: string, headers?: HeadersInit): GuardResult {
+  return { reject: Response.json({ error: { message } }, { status, headers }) }
+}
 
 function basicAuthEnabled(): boolean {
   return process.env.SUPERBASE2_AUTH === 'true'
 }
 
-/**
- * Check authentication. Returns true if the request is authorized.
- * If unauthorized, sends 401 and returns false — caller should return immediately.
- */
-export async function requireAuth(
-  req: NextApiRequest,
-  res: NextApiResponse
-): Promise<boolean> {
-  if (basicAuthEnabled()) {
-    return verifyBasicAuth(req, res)
-  }
-  return true
+/** Basic-auth check (when SUPERBASE2_AUTH=true). */
+export function requireAuth(request: Request): GuardResult {
+  if (basicAuthEnabled()) return verifyBasicAuth(request)
+  return PASS
 }
 
-/**
- * Combined guard for sb2 API routes: basic-auth (when enabled) + CSRF.
- * Returns true if the request may proceed. On rejection it has already
- * written the response, so callers must return immediately.
- */
-export async function guardSb2(
-  req: NextApiRequest,
-  res: NextApiResponse
-): Promise<boolean> {
-  if (!(await requireAuth(req, res))) return false
-  if (!checkCsrf(req, res)) return false
-  return true
+/** Combined guard for sb2 API routes: basic-auth (when enabled) + CSRF. */
+export function guardSb2(request: Request): GuardResult {
+  const auth = requireAuth(request)
+  if (auth.reject) return auth
+  return checkCsrf(request)
 }
 
-export async function guardSb2Project(
-  req: NextApiRequest,
-  res: NextApiResponse
-): Promise<boolean> {
-  if (!(await guardSb2(req, res))) return false
-  if (!isSuperBase2Enabled()) {
-    res.status(404).json({ error: { message: 'SuperBase² is not enabled' } })
-    return false
-  }
-
-  const ref = typeof req.query.ref === 'string' ? req.query.ref : undefined
-  if (!ref || !isValidProjectRef(ref) || !getProject(ref)) {
-    res.status(404).json({ error: { message: 'Project not found' } })
-    return false
-  }
-
-  return true
+/** guardSb2, plus SB2 must be enabled and `ref` must name a known project. */
+export function guardSb2Project(request: Request, ref: string | undefined): GuardResult {
+  const result = guardSb2(request)
+  if (result.reject) return result
+  if (!isSuperBase2Enabled()) return reject(404, 'SuperBase² is not enabled')
+  if (!ref || !isValidProjectRef(ref) || !getProject(ref)) return reject(404, 'Project not found')
+  return result
 }
 
 // ── Basic auth verification ──────────────────────────────────────────────────
 
-function verifyBasicAuth(req: NextApiRequest, res: NextApiResponse): boolean {
+function verifyBasicAuth(request: Request): GuardResult {
   const expectedUser = process.env.DASHBOARD_USERNAME || 'supabase'
   const expectedPass = process.env.DASHBOARD_PASSWORD
 
   // Fail closed: if basic-auth is enabled but no password is configured,
   // reject rather than silently allowing every request through.
   if (!expectedPass) {
-    res.status(500).json({
-      error: { message: 'SUPERBASE2_AUTH is enabled but DASHBOARD_PASSWORD is not set' },
-    })
-    return false
+    return reject(500, 'SUPERBASE2_AUTH is enabled but DASHBOARD_PASSWORD is not set')
   }
 
-  const authHeader = req.headers.authorization
+  const authHeader = request.headers.get('authorization')
   if (!authHeader || !authHeader.startsWith('Basic ')) {
-    res.setHeader('WWW-Authenticate', 'Basic realm="SuperBase²"')
-    res.status(401).json({ error: { message: 'Authentication required' } })
-    return false
+    return reject(401, 'Authentication required', {
+      'WWW-Authenticate': 'Basic realm="SuperBase²"',
+    })
   }
 
   const decoded = Buffer.from(authHeader.slice(6), 'base64').toString('utf-8')
   const colonIndex = decoded.indexOf(':')
-  if (colonIndex === -1) {
-    res.status(401).json({ error: { message: 'Invalid credentials' } })
-    return false
-  }
+  if (colonIndex === -1) return reject(401, 'Invalid credentials')
 
   const user = decoded.slice(0, colonIndex)
   const pass = decoded.slice(colonIndex + 1)
@@ -111,12 +91,9 @@ function verifyBasicAuth(req: NextApiRequest, res: NextApiResponse): boolean {
   const userMatch = crypto.timingSafeEqual(sha256(user), sha256(expectedUser))
   const passMatch = crypto.timingSafeEqual(sha256(pass), sha256(expectedPass))
 
-  if (!userMatch || !passMatch) {
-    res.status(401).json({ error: { message: 'Invalid credentials' } })
-    return false
-  }
+  if (!userMatch || !passMatch) return reject(401, 'Invalid credentials')
 
-  return true
+  return PASS
 }
 
 function sha256(value: string): Buffer {
@@ -124,6 +101,8 @@ function sha256(value: string): Buffer {
 }
 
 // ── CSRF protection ──────────────────────────────────────────────────────────
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 /**
  * CSRF protection for mutating requests (POST, PATCH, DELETE, PUT).
@@ -136,45 +115,35 @@ function sha256(value: string): Buffer {
  * A forged cross-site request has a foreign Origin and no token, so it is
  * rejected. Safe methods always pass and seed the token cookie.
  */
-export function checkCsrf(req: NextApiRequest, res: NextApiResponse): boolean {
-  const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
+export function checkCsrf(request: Request): GuardResult {
+  const isSafe = SAFE_METHODS.has(request.method)
 
   // Same-origin requests are not CSRF: a cross-site attacker cannot set the
   // Origin header to our public URL. This is what lets the stock Studio UI
   // (which doesn't send the sb2 token) mutate storage/auth/pg-meta safely.
-  if (!safeMethods.has(req.method || '') && isSameOrigin(req)) {
-    return true
-  }
+  if (!isSafe && isSameOrigin(request)) return PASS
 
-  const csrfCookie = parseCookie(req.headers.cookie || '', 'sb2_csrf')
+  const csrfCookie = parseCookie(request.headers.get('cookie') || '', 'sb2_csrf')
 
   if (!csrfCookie) {
     const token = crypto.randomBytes(32).toString('hex')
     const isHttps =
-      process.env.NODE_ENV === 'production' ||
-      req.headers['x-forwarded-proto'] === 'https'
-    res.setHeader(
-      'Set-Cookie',
-      `sb2_csrf=${token}; Path=/; SameSite=Strict; Max-Age=86400${isHttps ? '; Secure' : ''}`
-    )
-    if (safeMethods.has(req.method || '')) return true
-    res.status(403).json({ error: { message: 'CSRF token missing. Retry the request.' } })
-    return false
+      process.env.NODE_ENV === 'production' || request.headers.get('x-forwarded-proto') === 'https'
+    const setCookie = `sb2_csrf=${token}; Path=/; SameSite=Strict; Max-Age=86400${isHttps ? '; Secure' : ''}`
+    if (isSafe) return { setCookie }
+    return reject(403, 'CSRF token missing. Retry the request.', { 'Set-Cookie': setCookie })
   }
 
-  if (safeMethods.has(req.method || '')) return true
+  if (isSafe) return PASS
 
-  const csrfHeader = req.headers['x-sb2-csrf'] as string | undefined
+  const csrfHeader = request.headers.get('x-sb2-csrf')
   const headerBuf = Buffer.from(csrfHeader || '')
   const cookieBuf = Buffer.from(csrfCookie)
   const csrfMatch =
     headerBuf.length === cookieBuf.length && crypto.timingSafeEqual(headerBuf, cookieBuf)
-  if (!csrfHeader || !csrfMatch) {
-    res.status(403).json({ error: { message: 'CSRF token mismatch' } })
-    return false
-  }
+  if (!csrfHeader || !csrfMatch) return reject(403, 'CSRF token mismatch')
 
-  return true
+  return PASS
 }
 
 function parseCookie(cookieHeader: string, name: string): string | undefined {
@@ -187,13 +156,13 @@ function parseCookie(cookieHeader: string, name: string): string | undefined {
  * True when the request's Origin (or Referer fallback) matches an allowed
  * origin derived from SUPABASE_PUBLIC_URL / API_EXTERNAL_URL.
  *
- * Comparing against the configured public URL (not req.headers.host) is
+ * Comparing against the configured public URL (not the Host header) is
  * deliberate: behind Kong the upstream Host is the internal `studio:3000`,
  * so a host-based comparison would never match. When no public URL is
  * configured (e.g. bare local dev) there is nothing to compare against, so
  * this returns false and the request must fall back to the token check.
  */
-function isSameOrigin(req: NextApiRequest): boolean {
+function isSameOrigin(request: Request): boolean {
   const allowed = new Set<string>()
   for (const envUrl of [process.env.SUPABASE_PUBLIC_URL, process.env.API_EXTERNAL_URL]) {
     if (!envUrl) continue
@@ -205,7 +174,7 @@ function isSameOrigin(req: NextApiRequest): boolean {
   }
   if (allowed.size === 0) return false
 
-  const source = (req.headers.origin as string | undefined) || (req.headers.referer as string | undefined)
+  const source = request.headers.get('origin') || request.headers.get('referer')
   if (!source) return false
   try {
     return allowed.has(new URL(source).origin)

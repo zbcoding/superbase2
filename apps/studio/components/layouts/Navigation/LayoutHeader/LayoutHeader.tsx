@@ -210,7 +210,7 @@ export const LayoutHeader = ({
           <div className="flex items-center gap-x-2">
             {SUPERBASE2_ENABLED && (
               <Link
-                href="/sb2"
+                to="/sb2"
                 title="Open SuperBase² dashboard — switch projects, manage services"
                 className={cn(
                   'flex items-center gap-1.5 rounded-md border border-amber-400',
@@ -218,7 +218,9 @@ export const LayoutHeader = ({
                   'hover:bg-amber-400 hover:border-amber-300 transition-colors'
                 )}
               >
-                <span aria-hidden className="text-base leading-none">⚡</span>
+                <span aria-hidden className="text-base leading-none">
+                  ⚡
+                </span>
                 <span>SB²</span>
               </Link>
             )}
