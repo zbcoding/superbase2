@@ -203,7 +203,10 @@ const MAX_TEXT_MESSAGE_LENGTH = 500
 const jsonErrorBodySchema = z.object({
   msg: optional(z.string()),
   message: optional(z.string()),
-  error: optional(z.string()),
+  // sb2: also accept `{ error: { message } }`, the shape the sb2 API routes return
+  error: optional(
+    z.union([z.string(), z.object({ message: z.string() }).transform((e) => e.message)])
+  ),
   metadata: optional(z.record(z.string(), z.unknown())),
   formattedError: optional(z.string()),
 })

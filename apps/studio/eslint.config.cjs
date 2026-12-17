@@ -66,6 +66,8 @@ const FETCH_TYPE_BYPASS_EXCEPTIONS = [
   // untyped `fetchGet` / `fetchPost`
   'lib/api/self-hosted/auth-senders.ts',
   'lib/api/self-hosted/generate-types.ts',
+  // sb2: per-project variant of lib/api/self-hosted/auth-senders.ts
+  'lib/superbase2/auth-senders.ts',
 ]
 
 const APPROVAL_GATE_MESSAGE =

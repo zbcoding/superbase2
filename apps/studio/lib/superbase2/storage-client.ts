@@ -1,5 +1,4 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
-import type { NextApiRequest } from 'next'
 
 import { getProject, isSuperBase2Enabled, isValidProjectRef } from './projects'
 
@@ -19,16 +18,14 @@ import { getProject, isSuperBase2Enabled, isValidProjectRef } from './projects'
  * Falls back to the main-stack client when SB2 is disabled or the ref does
  * not correspond to a known SB2 project, which preserves upstream behavior.
  */
-export function getStorageClient(req: NextApiRequest): SupabaseClient {
-  const client = getSuperbase2StorageClient(req)
+export function getStorageClient(ref: string | undefined): SupabaseClient {
+  const client = getSuperbase2StorageClient(ref)
   if (client) return client
 
   return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_KEY!)
 }
 
-export function getSuperbase2StorageClient(req: NextApiRequest): SupabaseClient | undefined {
-  const ref = typeof req.query.ref === 'string' ? req.query.ref : undefined
-
+export function getSuperbase2StorageClient(ref: string | undefined): SupabaseClient | undefined {
   if (isSuperBase2Enabled() && ref && isValidProjectRef(ref)) {
     const project = getProject(ref)
     if (project) {

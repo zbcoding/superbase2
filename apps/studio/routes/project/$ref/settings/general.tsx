@@ -1,5 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { IS_PLATFORM } from 'common'
+import { useEffect } from 'react'
 import { PageContainer } from 'ui-patterns/PageContainer'
 import {
   PageHeader,
@@ -32,12 +33,21 @@ export const Route = createFileRoute('/project/$ref/settings/general')({
 })
 
 function ProjectSettings() {
+  const { ref } = Route.useParams()
+  const navigate = useNavigate()
   const { data: project } = useSelectedProjectQuery()
   const { data: selectedOrganization } = useSelectedOrganizationQuery()
 
   const isBranch = !!project?.parent_project_ref
   const { projectsTransfer: projectTransferEnabled, projectSettingsCustomDomains } =
     useIsFeatureEnabled(['projects:transfer', 'project_settings:custom_domains'])
+
+  useEffect(() => {
+    if (!IS_PLATFORM) {
+      // sb2: redirect within the current project — refs aren't always "default" in multi-project mode
+      void navigate({ to: '/project/$ref/settings/log-drains', params: { ref } })
+    }
+  }, [navigate, ref])
 
   const { data: subscription } = useOrgSubscriptionQuery(
     { orgSlug: selectedOrganization?.slug },

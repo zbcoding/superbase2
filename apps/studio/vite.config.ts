@@ -429,6 +429,8 @@ export default defineConfig(({ command, mode }) => {
     'NEXT_PUBLIC_SENTRY_SAMPLE_RATE_OTHER',
     'NEXT_PUBLIC_SENTRY_SAMPLE_RATE_OWNED',
     'NEXT_PUBLIC_SENTRY_SAMPLE_RATE_USER_FAULT',
+    // sb2: lib/constants and redirects.shared read it in the browser
+    'NEXT_PUBLIC_SUPERBASE2_ENABLED',
   ]) {
     publicEnvDefines[`process.env.${key}`] ??= 'undefined'
   }

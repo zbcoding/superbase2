@@ -1,30 +1,37 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { parseJsonBody } from '@/lib/api/apiHelpers'
-import { createApiHandlers } from '@/lib/api/apiWrapper'
-import { selfHostedSupabaseAdmin as supabase } from '@/lib/api/self-hosted-admin'
 import { getStorageErrorStatus } from '@/lib/api/self-hosted/storage'
+import { createSb2Handlers } from '@/lib/superbase2/route'
+import { getStorageClient } from '@/lib/superbase2/storage-client'
 
-type ListOptions = Parameters<ReturnType<typeof supabase.storage.from>['list']>[1]
+type ListOptions = Parameters<
+  ReturnType<ReturnType<typeof getStorageClient>['storage']['from']>['list']
+>[1]
 
 export const Route = createFileRoute('/api/platform/storage/$ref/buckets/$id/objects/list')({
   server: {
-    handlers: createApiHandlers({
-      POST: async ({ request, params }) => {
-        const { path, options } = await parseJsonBody<{ path?: string; options?: ListOptions }>(
-          request
-        )
+    handlers: createSb2Handlers(
+      {
+        POST: async ({ request, params }) => {
+          const supabase = getStorageClient(params.ref)
+          const { path, options } = await parseJsonBody<{
+            path?: string
+            options?: ListOptions
+          }>(request)
 
-        const { data, error } = await supabase.storage.from(params.id).list(path, options)
-        if (error) {
-          return Response.json(
-            { error: error.message },
-            { status: getStorageErrorStatus(error, 500) }
-          )
-        }
+          const { data, error } = await supabase.storage.from(params.id).list(path, options)
+          if (error) {
+            return Response.json(
+              { error: error.message },
+              { status: getStorageErrorStatus(error, 500) }
+            )
+          }
 
-        return Response.json(data)
+          return Response.json(data)
+        },
       },
-    }),
+      { guard: 'auth' }
+    ),
   },
 })

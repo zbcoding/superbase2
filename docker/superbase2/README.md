@@ -42,7 +42,7 @@ SuperBase² fixes this:
 SuperBase² is designed so that updating Supabase is painless:
 
 - **Few modifications to existing Supabase files.** Almost all of SuperBase² is new files: new directories, new API routes, new compose files. The handful of upstream files it edits in place are listed in [`SB2_MODIFIED_FILES.md`](../../SB2_MODIFIED_FILES.md).
-- **`git pull` just works.** Because no upstream files are touched, pulling new Supabase releases won't cause merge conflicts. The only theoretical future conflict is if Supabase adds their own `middleware.ts` (they don't have one today) — and that would be a one-time, straightforward merge.
+- **`git pull` just works.** Because no upstream files are touched, pulling new Supabase releases won't cause merge conflicts.
 - **Stock Docker images for all services.** Per-project services (GoTrue, PostgREST, Realtime, Storage, Edge Functions, postgres-meta) use the exact same official Supabase Docker images — no forks, no custom builds. When Supabase releases a new version, pull and restart. The Studio is the one exception: the SuperBase² API routes live inside it, so CI builds it from this fork and publishes `ghcr.io/zbcoding/superbase2-studio` (`:latest` from master, `:development` from development).
 - **Upgrade detection built in.** The `/sb2` dashboard checks Docker Hub for newer image tags and shows a banner when updates are available, along with the exact commands to run.
 
@@ -443,10 +443,10 @@ SuperBase² adds these files (all new, none modified):
 
 | File | Purpose |
 |------|---------|
-| `apps/studio/middleware.ts` | Intercepts Supabase API calls and rewrites them to SB2 handlers when enabled. Also injects the per-project DB connection header into postgres-meta requests so Studio's table/SQL editors hit the right database. |
+| `apps/studio/server.ts` + `apps/studio/lib/superbase2/rewrites.ts` | Rewrites Supabase API calls to SB2 handlers when enabled. The pg-meta query route connects to the per-project database so Studio's table/SQL editors hit the right database. |
 | `apps/studio/lib/superbase2/` | Project manifest reader/writer, DB provisioning, response shape helpers, agent client |
-| `apps/studio/pages/api/superbase2/` | API routes for project CRUD, lifecycle (start/stop/restart), key rotation, org listing, upgrade checks. Lifecycle + rotation routes proxy to the `sb2-agent` sidecar. |
-| `apps/studio/pages/sb2/` | SB2 dashboard UI (amber-themed, distinct from Supabase green) — project cards, lifecycle controls, keys panel |
+| `apps/studio/routes/api/superbase2/` | API routes for project CRUD, lifecycle (start/stop/restart), key rotation, org listing, upgrade checks. Lifecycle + rotation routes proxy to the `sb2-agent` sidecar. |
+| `apps/studio/routes/sb2.tsx`, `apps/studio/components/interfaces/SuperBase2/` | SB2 dashboard UI (amber-themed, distinct from Supabase green) — project cards, lifecycle controls, keys panel |
 | `docker/superbase2/agent/` | `sb2-agent` sidecar: Node HTTP service that owns the Docker socket and exposes the project lifecycle / key rotation / Kong rebuild endpoints. Also hosts the baked init configs (`agent/configs/`) so they survive Coolify's ARG_MAX limit. |
 | `docker/superbase2/superbase2.sh` | CLI for creating/managing projects and per-project containers (still works; the agent shells out to it under the hood) |
 | `docker/superbase2/templates/` | Docker Compose and Kong config templates for per-project services |
@@ -454,7 +454,7 @@ SuperBase² adds these files (all new, none modified):
 | `docker/docker-compose.coolify.yml` | Pre-merged single compose file for Coolify (base + overlay combined) |
 | `docker/superbase2/docker-compose.standalone.yml` | All-in-one merged file for standalone deployment without the upstream Supabase stack |
 
-The middleware (`middleware.ts`) is the key integration point. When `SUPERBASE2_ENABLED=true`, it intercepts requests to `/api/platform/projects`, `/api/platform/organizations/*/projects`, and `/api/platform/profile`, rewriting them to the SB2 API routes. The SB2 routes read from a shared `projects.json` manifest instead of returning the hardcoded single default project.
+The request rewrite in `server.ts` (`lib/superbase2/rewrites.ts`) is the key integration point. When `SUPERBASE2_ENABLED=true`, it intercepts requests to `/api/platform/projects`, `/api/platform/organizations/*/projects`, and `/api/platform/profile`, rewriting them to the SB2 API routes. The SB2 routes read from a shared `projects.json` manifest instead of returning the hardcoded single default project.
 
 The existing Studio UI components — project switcher, command palette, project cards — all work unmodified because the SB2 API routes return the exact same response shapes that the Supabase Cloud API uses.
 
