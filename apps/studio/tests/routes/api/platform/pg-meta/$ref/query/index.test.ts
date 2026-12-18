@@ -16,6 +16,8 @@ describe('/api/platform/pg-meta/$ref/query', () => {
   beforeAll(async () => {
     vi.stubEnv('NEXT_PUBLIC_IS_PLATFORM', 'false')
     vi.stubEnv('STUDIO_PG_META_URL', PG_META_URL)
+    // sb2: these cover the plain self-hosted route (sb2's project guard is off)
+    vi.stubEnv('SUPERBASE2_ENABLED', 'false')
     vi.resetModules()
     const mod = await import('@/routes/api/platform/pg-meta/$ref/query/index')
     Route = mod.Route

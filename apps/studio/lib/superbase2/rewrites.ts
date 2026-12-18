@@ -13,30 +13,59 @@ import { SNIPPETS_DIR } from '@/lib/api/snippets.constants'
  */
 const SB2_REWRITES: Array<[RegExp, string]> = [
   // Project detail, sub-routes (settings, databases, config, etc.), list + create
-  [/^\/api\/platform\/projects(\/.*)?$/, '/api/superbase2/projects$1'],
+  [/^\/api\/platform\/projects(\/.*)?$/i, '/api/superbase2/projects$1'],
   // Org projects list (sidebar switcher)
   [
-    /^\/api\/platform\/organizations\/([^/]+)\/projects$/,
+    /^\/api\/platform\/organizations\/([^/]+)\/projects$/i,
     '/api/superbase2/organizations/$1/projects',
   ],
   // Org sub-routes (billing, members, etc.)
-  [/^\/api\/platform\/organizations\/[^/]+\/(.+)$/, '/api/superbase2/projects/_org-catchall/$1'],
+  [/^\/api\/platform\/organizations\/[^/]+\/(.+)$/i, '/api/superbase2/projects/_org-catchall/$1'],
   // Organizations list and single org detail
-  [/^\/api\/platform\/organizations(\/[^/]+)?$/, '/api/superbase2/organizations'],
+  [/^\/api\/platform\/organizations(\/[^/]+)?$/i, '/api/superbase2/organizations'],
   // Profile (embeds projects)
-  [/^\/api\/platform\/profile$/, '/api/superbase2/profile'],
+  [/^\/api\/platform\/profile$/i, '/api/superbase2/profile'],
   // Notifications (not implemented; the catch-all returns empty defaults)
   [
-    /^\/api\/platform\/notifications(\/.*)?$/,
+    /^\/api\/platform\/notifications(\/.*)?$/i,
     '/api/superbase2/projects/_org-catchall/notifications$1',
   ],
   // Config routes (gotrue, etc.)
-  [/^\/api\/platform\/config\/(.+)$/, '/api/superbase2/projects/_config-catchall/$1'],
+  [/^\/api\/platform\/config\/(.+)$/i, '/api/superbase2/projects/_config-catchall/$1'],
   // Per-project auth admin and storage
-  [/^\/api\/platform\/(auth|storage)\/([^/]+)\/(.+)$/, '/api/superbase2/$1/$2/$3'],
+  [/^\/api\/platform\/(auth|storage)\/([^/]+)\/(.+)$/i, '/api/superbase2/$1/$2/$3'],
 ]
 
-const SNIPPETS_PATH = /^\/api\/platform\/projects\/([^/]+)\/content(?:\/|$)/
+const PLATFORM_API = /^\/api\/platform\//i
+
+const ROUTER_PERCENT_RE = /%25|%5C/gi
+
+/** Mirrors @tanstack/router-core `decodePath`: `decodeURI` per chunk, `%25`/`%5C` left raw. */
+function decodeRouterPath(path: string): string {
+  if (!/[%\\\x00-\x1f\x7f]/.test(path)) return path
+  const decode = (chunk: string) => {
+    try {
+      return decodeURI(chunk)
+    } catch {
+      return chunk.replace(/%[0-9A-F]{2}/gi, (match) => {
+        try {
+          return decodeURI(match)
+        } catch {
+          return match
+        }
+      })
+    }
+  }
+  let result = ''
+  let cursor = 0
+  for (const match of path.matchAll(ROUTER_PERCENT_RE)) {
+    result += decode(path.slice(cursor, match.index)) + match[0]
+    cursor = match.index + match[0].length
+  }
+  return result + decode(path.slice(cursor))
+}
+
+const SNIPPETS_PATH = /^\/api\/platform\/projects\/([^/]+)\/content(?:\/|$)/i
 
 /**
  * Routes a request through the sb2 layer: SQL snippet requests run in the
@@ -51,16 +80,34 @@ export function handleSb2Request(
   if (process.env.SUPERBASE2_ENABLED === 'false') return next(request)
 
   const url = new URL(request.url)
-  if (!url.pathname.startsWith(`${basePath}/api/platform/`)) return next(request)
+  const pathname = url.pathname
+  if (!pathname.toLowerCase().startsWith(basePath.toLowerCase())) return next(request)
+  const rawPath = pathname.slice(basePath.length)
 
-  const path = url.pathname.slice(basePath.length)
+  // The router matches routes case-insensitively, on the path decoded the way
+  // @tanstack/router-core's decodePath does. Match the same way here, or a
+  // variant like `/api/Platform/...` or `/api/%70latform/...` would skip the
+  // sb2 layer and reach the unguarded upstream handlers, which act on the
+  // main stack.
+  const routerPath = decodeRouterPath(rawPath).replace(/\/{2,}/g, '/')
+  if (!PLATFORM_API.test(routerPath)) return next(request)
 
-  const snippetsRef = path.match(SNIPPETS_PATH)?.[1]
-  if (snippetsRef !== undefined) return serveProjectSnippets(request, snippetsRef, next)
+  // Rewrite the raw path so encoded parameters (bucket ids, etc.) stay
+  // encoded. If only the decoded form matches, the request hides a platform
+  // path behind encoding Studio itself never produces: refuse it.
+  const unmatchedEncoding = () =>
+    Promise.resolve(Response.json({ error: { message: 'Malformed path' } }, { status: 400 }))
+
+  if (SNIPPETS_PATH.test(routerPath)) {
+    const snippetsRef = rawPath.match(SNIPPETS_PATH)?.[1]
+    if (snippetsRef === undefined) return unmatchedEncoding()
+    return serveProjectSnippets(request, snippetsRef, next)
+  }
 
   for (const [pattern, destination] of SB2_REWRITES) {
-    if (!pattern.test(path)) continue
-    url.pathname = basePath + path.replace(pattern, destination)
+    if (!pattern.test(routerPath)) continue
+    if (!pattern.test(rawPath)) return unmatchedEncoding()
+    url.pathname = basePath + rawPath.replace(pattern, destination)
     return next(new Request(url, request))
   }
   return next(request)

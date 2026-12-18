@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 
+import { BASE_PATH } from '@/lib/constants'
+
 /**
  * SuperBase² Dashboard — the main control panel.
  *
@@ -132,7 +134,7 @@ export function Sb2Dashboard() {
     const timeoutId = setTimeout(() => controller.abort(), 10_000)
 
     Promise.all([
-      fetch('/api/superbase2/projects', { signal })
+      fetch(`${BASE_PATH}/api/superbase2/projects`, { signal })
         .then((r) => {
           if (!r.ok) throw new Error(`Failed to fetch projects: ${r.status}`)
           return r.json()
@@ -141,7 +143,7 @@ export function Sb2Dashboard() {
         .catch((err) => {
           if (err.name !== 'AbortError') setError(err.message)
         }),
-      fetch('/api/superbase2/upgrade', { signal })
+      fetch(`${BASE_PATH}/api/superbase2/upgrade`, { signal })
         .then((r) => {
           if (!r.ok) return null
           return r.json()
@@ -197,7 +199,7 @@ export function Sb2Dashboard() {
     const res = await doPost()
     if (res.status === 403) {
       // Plant the CSRF cookie via a GET, then retry once
-      await fetch('/api/superbase2/projects')
+      await fetch(`${BASE_PATH}/api/superbase2/projects`)
       return doPost()
     }
     return res
@@ -212,7 +214,9 @@ export function Sb2Dashboard() {
     setCreatedProject(null)
 
     try {
-      const res = await postWithCsrfRetry('/api/superbase2/projects', { name: newName.trim() })
+      const res = await postWithCsrfRetry(`${BASE_PATH}/api/superbase2/projects`, {
+        name: newName.trim(),
+      })
 
       if (!res.ok) {
         let message = 'Failed to create project'
@@ -249,7 +253,7 @@ export function Sb2Dashboard() {
 
     const res = await doDelete()
     if (res.status === 403) {
-      await fetch('/api/superbase2/projects')
+      await fetch(`${BASE_PATH}/api/superbase2/projects`)
       return doDelete()
     }
     return res
@@ -277,7 +281,7 @@ export function Sb2Dashboard() {
     setError('')
 
     try {
-      const res = await deleteWithCsrfRetry(`/api/superbase2/projects/${ref}`)
+      const res = await deleteWithCsrfRetry(`${BASE_PATH}/api/superbase2/projects/${ref}`)
       if (!res.ok) {
         let message = 'Failed to delete project'
         try {
@@ -317,7 +321,9 @@ export function Sb2Dashboard() {
     }
 
     try {
-      const res = await postWithCsrfRetry(`/api/superbase2/projects/${ref}/lifecycle`, { action })
+      const res = await postWithCsrfRetry(`${BASE_PATH}/api/superbase2/projects/${ref}/lifecycle`, {
+        action,
+      })
       const body = await res.json().catch(() => ({}))
 
       if (!res.ok) {
@@ -346,7 +352,7 @@ export function Sb2Dashboard() {
     setExpandedRef(ref)
     if (!services[ref]) {
       try {
-        const res = await fetch(`/api/superbase2/projects/${ref}/services`)
+        const res = await fetch(`${BASE_PATH}/api/superbase2/projects/${ref}/services`)
         if (res.ok) {
           const data = await res.json()
           setServices((prev) => ({ ...prev, [ref]: data.services }))
@@ -371,7 +377,7 @@ export function Sb2Dashboard() {
         .map((s) => s.name)
 
       const doPatch = () =>
-        fetch(`/api/superbase2/projects/${ref}/services`, {
+        fetch(`${BASE_PATH}/api/superbase2/projects/${ref}/services`, {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
@@ -382,7 +388,7 @@ export function Sb2Dashboard() {
 
       let res = await doPatch()
       if (res.status === 403) {
-        await fetch('/api/superbase2/projects')
+        await fetch(`${BASE_PATH}/api/superbase2/projects`)
         res = await doPatch()
       }
 
@@ -419,7 +425,7 @@ export function Sb2Dashboard() {
     // operator using the dashboard) and a stale cache would silently lie.
     setKeysLoadingRef(ref)
     try {
-      const res = await fetch(`/api/superbase2/projects/${ref}/keys`)
+      const res = await fetch(`${BASE_PATH}/api/superbase2/projects/${ref}/keys`)
       if (res.ok) {
         const data: ProjectKeys = await res.json()
         setKeys((prev) => ({ ...prev, [ref]: data }))
@@ -456,7 +462,7 @@ export function Sb2Dashboard() {
     setRotating(true)
     setKeysError(null)
     try {
-      const res = await postWithCsrfRetry(`/api/superbase2/projects/${ref}/keys`, {})
+      const res = await postWithCsrfRetry(`${BASE_PATH}/api/superbase2/projects/${ref}/keys`, {})
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
         const msg = body?.error?.message || body?.stderr || 'Failed to rotate keys'

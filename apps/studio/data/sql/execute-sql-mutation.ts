@@ -125,6 +125,8 @@ export async function executeSql<T = any>(
   fetcherOverride?: (options: {
     query: string
     headers?: HeadersInit
+    // sb2: project ref, so self-hosted fetchers query this project's database
+    ref?: string
   }) => Promise<{ data: T } | { error: Error }>
 ): Promise<{ result: T }>
 export async function executeSql<T = any>(
@@ -134,6 +136,8 @@ export async function executeSql<T = any>(
   fetcherOverride?: (options: {
     query: string
     headers?: HeadersInit
+    // sb2: project ref, so self-hosted fetchers query this project's database
+    ref?: string
   }) => Promise<{ data: T } | { error: Error }>
 ): Promise<{ result: T }>
 export async function executeSql<T = any>(
@@ -156,6 +160,8 @@ export async function executeSql<T = any>(
   fetcherOverride?: (options: {
     query: string
     headers?: HeadersInit
+    // sb2: project ref, so self-hosted fetchers query this project's database
+    ref?: string
   }) => Promise<{ data: T } | { error: Error }>
 ): Promise<{ result: T }> {
   if (!projectRef) throw new Error('projectRef is required')
@@ -173,7 +179,7 @@ export async function executeSql<T = any>(
   let error
 
   if (fetcherOverride) {
-    const result = await fetcherOverride({ query: sql, headers })
+    const result = await fetcherOverride({ query: sql, headers, ref: projectRef })
     if ('data' in result) {
       data = result.data
     } else {

@@ -42,10 +42,17 @@ export function getDatabaseOperations({
   headers,
 }: GetDatabaseOperationsOptions): DatabaseOperations {
   return {
-    async executeSql<T>(_projectRef: string, options: ExecuteSqlOptions) {
+    async executeSql<T>(projectRef: string, options: ExecuteSqlOptions) {
       const { query, parameters, read_only: readOnly } = options
 
-      const { data, error } = await executeQuery<T>({ query, parameters, headers, readOnly })
+      // sb2: pass the ref so the query runs against this project's database
+      const { data, error } = await executeQuery<T>({
+        query,
+        parameters,
+        headers,
+        readOnly,
+        ref: projectRef,
+      })
 
       if (error) {
         throw error
@@ -53,8 +60,9 @@ export function getDatabaseOperations({
 
       return data
     },
-    async listMigrations() {
-      const { data, error } = await listMigrationVersions({ headers })
+    async listMigrations(projectRef: string) {
+      // sb2: pass the ref so this reads the project's migrations
+      const { data, error } = await listMigrationVersions({ headers, ref: projectRef })
 
       if (error) {
         throw error
@@ -62,9 +70,10 @@ export function getDatabaseOperations({
 
       return data
     },
-    async applyMigration(_projectRef: string, options: ApplyMigrationOptions) {
+    async applyMigration(projectRef: string, options: ApplyMigrationOptions) {
       const { query, name } = options
-      const { error } = await applyAndTrackMigrations({ query, name, headers })
+      // sb2: pass the ref so the migration runs in the project's database
+      const { error } = await applyAndTrackMigrations({ query, name, headers, ref: projectRef })
 
       if (error) {
         throw error
@@ -109,8 +118,13 @@ export function getDevelopmentOperations({
       ]
       return publishableKeysArray
     },
-    async generateTypescriptTypes(_projectRef, options) {
-      const response = await generateTypescriptTypes({ headers, schemas: options?.schemas })
+    async generateTypescriptTypes(projectRef, options) {
+      // sb2: pass the ref so types come from the project's database
+      const response = await generateTypescriptTypes({
+        headers,
+        schemas: options?.schemas,
+        ref: projectRef,
+      })
 
       if (isStudioError(response)) {
         throw response
@@ -168,10 +182,11 @@ export function getDebuggingOperations({
 
       return data
     },
-    async getSecurityAdvisors(_projectRef) {
+    async getSecurityAdvisors(projectRef) {
       const { data, error } = await getLints({
         headers,
         exposedSchemas: DEFAULT_EXPOSED_SCHEMAS,
+        ref: projectRef, // sb2
       })
 
       if (error) {
@@ -180,10 +195,11 @@ export function getDebuggingOperations({
 
       return data.filter((lint) => lint.categories.includes('SECURITY'))
     },
-    async getPerformanceAdvisors(_projectRef) {
+    async getPerformanceAdvisors(projectRef) {
       const { data, error } = await getLints({
         headers,
         exposedSchemas: DEFAULT_EXPOSED_SCHEMAS,
+        ref: projectRef, // sb2
       })
 
       if (error) {

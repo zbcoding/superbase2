@@ -6,12 +6,15 @@ import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
 
 import { getSearchParamsRecord } from './apiHelpers'
-import { generateDeterministicUuid } from './snippets.browser'
+import { generateDeterministicUuid as unscopedDeterministicUuid } from './snippets.browser'
 import { SNIPPETS_DIR } from './snippets.constants'
-import { getSb2SnippetsDir } from '@/lib/superbase2/snippets-context'
+import { getSb2SnippetsDir, getSb2SnippetsRef } from '@/lib/superbase2/snippets-context'
 
 // sb2: each SuperBase² project keeps its snippets in its own folder
 const snippetsDir = () => getSb2SnippetsDir() ?? SNIPPETS_DIR
+// sb2: ...so ids are prefixed with its ref to stay unique across projects (see lib/superbase2/snippet-ids.ts)
+const generateDeterministicUuid = (inputs: (string | null)[]) =>
+  unscopedDeterministicUuid([getSb2SnippetsRef(), ...inputs])
 
 type DeepPartial<T> = T extends object
   ? {

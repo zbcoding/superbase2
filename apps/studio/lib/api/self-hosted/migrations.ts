@@ -46,6 +46,8 @@ const applyAndTrackMigrationsQuery = (query: string, name?: string) => {
 
 export type ListMigrationVersionsOptions = {
   headers?: HeadersInit
+  // sb2: run against this project's database
+  ref?: string
 }
 
 /**
@@ -55,12 +57,14 @@ export type ListMigrationVersionsOptions = {
  */
 export async function listMigrationVersions({
   headers,
+  ref,
 }: ListMigrationVersionsOptions): Promise<WrappedResult<ListMigrationsResult[]>> {
   assertSelfHosted()
 
   const { data, error } = await executeQuery<ListMigrationsResult>({
     query: listMigrationVersionsQuery(),
     headers,
+    ref,
   })
 
   if (error) {
@@ -79,6 +83,8 @@ export type ApplyAndTrackMigrationsOptions = {
   query: string
   name?: string
   headers?: HeadersInit
+  // sb2: run against this project's database
+  ref?: string
 }
 
 /**
@@ -90,12 +96,14 @@ export async function applyAndTrackMigrations<T = unknown>({
   query,
   name,
   headers,
+  ref,
 }: ApplyAndTrackMigrationsOptions): Promise<WrappedResult<T[]>> {
   assertSelfHosted()
 
   const initializeResponse = await executeQuery<void>({
     query: initializeHistoryTableQuery(),
     headers,
+    ref,
   })
 
   if (initializeResponse.error) {
@@ -105,6 +113,7 @@ export async function applyAndTrackMigrations<T = unknown>({
   const applyAndTrackResponse = await executeQuery<T>({
     query: applyAndTrackMigrationsQuery(query, name),
     headers,
+    ref,
   })
 
   return applyAndTrackResponse

@@ -1,5 +1,5 @@
 import { DEFAULT_EXPOSED_SCHEMAS } from './constants'
-import { assertSelfHosted } from './util'
+import { assertSelfHosted, encryptString, getConnectionString } from './util'
 import { fetchGet } from '@/data/fetchers'
 import { PG_META_URL } from '@/lib/constants'
 import type { StudioError } from '@/lib/errors/studio-errors'
@@ -8,6 +8,8 @@ export type GenerateTypescriptTypesOptions = {
   headers?: HeadersInit
   /** Schemas to generate types for. Omitted means the schemas exposed via PostgREST. */
   schemas?: string[]
+  // sb2: generate types for this project's database
+  ref?: string
 }
 
 type GenerateTypescriptTypesResult = {
@@ -22,6 +24,7 @@ type GenerateTypescriptTypesResult = {
 export async function generateTypescriptTypes({
   headers,
   schemas,
+  ref,
 }: GenerateTypescriptTypesOptions): Promise<GenerateTypescriptTypesResult | StudioError> {
   assertSelfHosted()
 
@@ -38,7 +41,15 @@ export async function generateTypescriptTypes({
   const includedSchemas = schemas ? encodeURIComponent(schemas.join(',')) : DEFAULT_EXPOSED_SCHEMAS
   const response = await fetchGet<GenerateTypescriptTypesResult>(
     `${PG_META_URL}/generators/typescript?included_schemas=${includedSchemas}`,
-    { headers }
+    {
+      // sb2: without a connection header pg-meta reads its default (main) database
+      headers: ref
+        ? {
+            ...Object.fromEntries(new Headers(headers)),
+            'x-connection-encrypted': encryptString(getConnectionString({ ref, readOnly: true })),
+          }
+        : headers,
+    }
   )
 
   return response
