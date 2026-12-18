@@ -548,6 +548,11 @@ export function Sb2Dashboard() {
                       </span>
                     ))}
                   </div>
+                  {upgrade.upgradeNote && (
+                    <p style={{ fontSize: 12, color: SB2_MUTED, margin: '8px 0 0' }}>
+                      {upgrade.upgradeNote}
+                    </p>
+                  )}
                   {upgrade.upgradeInstructions && (
                     <div style={{ position: 'relative' as const }}>
                       <pre style={styles.upgradeCode}>{upgrade.upgradeInstructions.join('\n')}</pre>
@@ -563,11 +568,6 @@ export function Sb2Dashboard() {
                         {copied === 'upgrade' ? 'Copied' : 'Copy'}
                       </button>
                     </div>
-                  )}
-                  {upgrade.upgradeNote && (
-                    <p style={{ fontSize: 12, color: SB2_MUTED, margin: '8px 0 0' }}>
-                      {upgrade.upgradeNote}
-                    </p>
                   )}
                 </div>
               </div>

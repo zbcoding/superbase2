@@ -24,6 +24,9 @@ interface ImageStatus {
 
 const UPSTREAM_COMPOSE_BASE = 'https://raw.githubusercontent.com/supabase/supabase/master/docker'
 
+const BACKUP_NOTE =
+  "Backing up the database before updating is recommended. Some updates change every project's database in ways that can't be rolled back."
+
 // Every upstream compose file that pins an image the SuperBase² stacks run.
 // pg15/pg17 both pin supabase/postgres; the one matching the running major wins.
 const UPSTREAM_COMPOSE_FILES = [
@@ -162,11 +165,14 @@ async function handleGet() {
     // Rendered as prose, not as a copyable command block — on Coolify the upgrade
     // is a button in its UI, so there is nothing to paste into a shell. The tags
     // are pinned in docker-compose.coolify.yml, so redeploying alone re-pulls the
-    // same versions.
-    upgradeNote:
-      hasUpdates && isCoolifyDeployment
-        ? 'Update the image tags in docker/docker-compose.coolify.yml to these versions, push, and redeploy in Coolify. Running projects switch to the new images automatically once the stack is up.'
-        : null,
+    // same versions. Both paths warn about backups: Storage, Realtime, Auth and
+    // Logflare run one-way migrations on start, and project stacks follow the
+    // main stack's images, so every project database is migrated too.
+    upgradeNote: hasUpdates
+      ? isCoolifyDeployment
+        ? `${BACKUP_NOTE} Then update the image tags in docker/docker-compose.coolify.yml to these versions, push, and redeploy in Coolify. Running projects switch to the new images once the stack is up.`
+        : BACKUP_NOTE
+      : null,
   })
 }
 

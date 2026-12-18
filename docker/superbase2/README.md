@@ -427,6 +427,8 @@ The `/sb2` dashboard compares the images the main stack is running (read by `sb2
 
 Off Coolify, the banner shows shell commands built from `SUPERBASE2_COMPOSE_CMD`. On Coolify the versions are pinned in `docker-compose.coolify.yml`, so redeploying alone re-pulls the same images: the banner tells you to update the tags there, push and redeploy. Running projects switch to the new images automatically — the agent's `reconcile` recreates them once the main stack is up.
 
+Either way, the banner recommends backing up the database first. Storage, Realtime, Auth and Logflare run their database migrations when the new version starts, some of those migrations are one-way (see upstream's `docker/CHANGELOG.md`), and because project stacks follow the main stack's images, every project database is migrated in the same update.
+
 That branch is keyed on `COOLIFY_RESOURCE_UUID`, which Coolify injects into every container it manages (alongside `COOLIFY_CONTAINER_NAME`, `COOLIFY_FQDN`, `COOLIFY_URL`, `COOLIFY_BRANCH`). Nothing sets it in the standalone install. If Coolify ever renames that variable, the upgrade banner falls back to shell commands — wrong advice, but not a broken deployment. Set it manually to force the Coolify wording on a non-Coolify host.
 
 You can also check programmatically:
