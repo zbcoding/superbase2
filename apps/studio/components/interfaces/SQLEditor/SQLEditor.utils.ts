@@ -26,6 +26,7 @@ import { isStudioError, type StudioErrorTag } from '@/lib/errors/studio-errors'
 import { removeCommentsFromSql } from '@/lib/helpers'
 import { wrapWithRoleImpersonation } from '@/lib/role-impersonation'
 import { sqlEventParser } from '@/lib/sql-event-parser'
+import { sb2SnippetIdScope } from '@/lib/superbase2/snippet-ids'
 import {
   isRoleImpersonationEnabled,
   type RoleImpersonationState,
@@ -87,7 +88,8 @@ export const createSqlSnippetSkeletonV2 = ({
    */
   source?: SqlSnippetSource
 }): SnippetWithContent => {
-  const id = idOverride ?? generateUuid([folder_id, `${name}.sql`])
+  // sb2: scope the id to the current project, matching the server
+  const id = idOverride ?? generateUuid([sb2SnippetIdScope(), folder_id, `${name}.sql`])
 
   const base = {
     ...NEW_SQL_SNIPPET_SKELETON,

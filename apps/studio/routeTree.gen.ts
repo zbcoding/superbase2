@@ -309,6 +309,7 @@ import { Route as ApiSuperbase2ProjectsRefApiRestRouteImport } from './routes/ap
 import { Route as ApiSuperbase2ProjectsRefConfigIndexRouteImport } from './routes/api/superbase2/projects/$ref/config/index'
 import { Route as ApiSuperbase2ProjectsRefConfigPostgrestRouteImport } from './routes/api/superbase2/projects/$ref/config/postgrest'
 import { Route as ApiSuperbase2StorageRefBucketsIndexRouteImport } from './routes/api/superbase2/storage/$ref/buckets/index'
+import { Route as ApiSuperbase2StorageRefVectorBucketsIndexRouteImport } from './routes/api/superbase2/storage/$ref/vector-buckets/index'
 import { Route as ApiV1ProjectsRefApiKeysIdRouteImport } from './routes/api/v1/projects/$ref/api-keys/$id'
 import { Route as ApiV1ProjectsRefDatabaseMigrationsRouteImport } from './routes/api/v1/projects/$ref/database/migrations'
 import { Route as ApiV1ProjectsRefFunctionsIndexRouteImport } from './routes/api/v1/projects/$ref/functions/index'
@@ -333,6 +334,7 @@ import { Route as ApiSuperbase2AuthRefUsersIdIndexRouteImport } from './routes/a
 import { Route as ApiSuperbase2AuthRefUsersIdFactorsRouteImport } from './routes/api/superbase2/auth/$ref/users/$id/factors'
 import { Route as ApiSuperbase2StorageRefBucketsIdIndexRouteImport } from './routes/api/superbase2/storage/$ref/buckets/$id/index'
 import { Route as ApiSuperbase2StorageRefBucketsIdEmptyRouteImport } from './routes/api/superbase2/storage/$ref/buckets/$id/empty'
+import { Route as ApiSuperbase2StorageRefVectorBucketsIdIndexRouteImport } from './routes/api/superbase2/storage/$ref/vector-buckets/$id/index'
 import { Route as ApiV1ProjectsRefFunctionsSlugIndexRouteImport } from './routes/api/v1/projects/$ref/functions/$slug/index'
 import { Route as ApiV1ProjectsRefFunctionsSlugBodyRouteImport } from './routes/api/v1/projects/$ref/functions/$slug/body'
 import { Route as ProjectRefIntegrationsIdPageIdChildIdIndexRouteImport } from './routes/project/$ref/integrations/$id/$pageId/$childId/index'
@@ -352,6 +354,8 @@ import { Route as ApiSuperbase2StorageRefBucketsIdObjectsMoveRouteImport } from 
 import { Route as ApiSuperbase2StorageRefBucketsIdObjectsPublicUrlRouteImport } from './routes/api/superbase2/storage/$ref/buckets/$id/objects/public-url'
 import { Route as ApiSuperbase2StorageRefBucketsIdObjectsSignRouteImport } from './routes/api/superbase2/storage/$ref/buckets/$id/objects/sign'
 import { Route as ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRouteImport } from './routes/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi'
+import { Route as ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRouteImport } from './routes/api/superbase2/storage/$ref/vector-buckets/$id/indexes/index'
+import { Route as ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRouteImport } from './routes/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
 import { Route as ApiV1ProjectsRefConfigAuthSigningKeysIndexRouteImport } from './routes/api/v1/projects/$ref/config/auth/signing-keys/index'
 import { Route as ApiV1ProjectsRefConfigAuthSigningKeysLegacyRouteImport } from './routes/api/v1/projects/$ref/config/auth/signing-keys/legacy'
 
@@ -2018,6 +2022,12 @@ const ApiSuperbase2StorageRefBucketsIndexRoute =
     path: '/api/superbase2/storage/$ref/buckets/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSuperbase2StorageRefVectorBucketsIndexRoute =
+  ApiSuperbase2StorageRefVectorBucketsIndexRouteImport.update({
+    id: '/api/superbase2/storage/$ref/vector-buckets/',
+    path: '/api/superbase2/storage/$ref/vector-buckets/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1ProjectsRefApiKeysIdRoute =
   ApiV1ProjectsRefApiKeysIdRouteImport.update({
     id: '/$id',
@@ -2162,6 +2172,12 @@ const ApiSuperbase2StorageRefBucketsIdEmptyRoute =
     path: '/api/superbase2/storage/$ref/buckets/$id/empty',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiSuperbase2StorageRefVectorBucketsIdIndexRoute =
+  ApiSuperbase2StorageRefVectorBucketsIdIndexRouteImport.update({
+    id: '/api/superbase2/storage/$ref/vector-buckets/$id/',
+    path: '/api/superbase2/storage/$ref/vector-buckets/$id/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1ProjectsRefFunctionsSlugIndexRoute =
   ApiV1ProjectsRefFunctionsSlugIndexRouteImport.update({
     id: '/api/v1/projects/$ref/functions/$slug/',
@@ -2274,6 +2290,18 @@ const ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute =
   ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRouteImport.update({
     id: '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi',
     path: '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute =
+  ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRouteImport.update({
+    id: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/',
+    path: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute =
+  ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRouteImport.update({
+    id: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName',
+    path: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute =
@@ -2595,6 +2623,7 @@ export interface FileRoutesByFullPath {
   '/api/superbase2/auth/$ref/users/': typeof ApiSuperbase2AuthRefUsersIndexRoute
   '/api/superbase2/projects/$ref/config/': typeof ApiSuperbase2ProjectsRefConfigIndexRoute
   '/api/superbase2/storage/$ref/buckets/': typeof ApiSuperbase2StorageRefBucketsIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/': typeof ApiSuperbase2StorageRefVectorBucketsIndexRoute
   '/api/v1/projects/$ref/functions/': typeof ApiV1ProjectsRefFunctionsIndexRoute
   '/project/$ref/integrations/$id/$pageId/': typeof ProjectRefIntegrationsIdPageIdIndexRoute
   '/api/platform/auth/$ref/users/$id/factors': typeof ApiPlatformAuthRefUsersIdFactorsRoute
@@ -2613,6 +2642,7 @@ export interface FileRoutesByFullPath {
   '/api/platform/storage/$ref/vector-buckets/$id/': typeof ApiPlatformStorageRefVectorBucketsIdIndexRoute
   '/api/superbase2/auth/$ref/users/$id/': typeof ApiSuperbase2AuthRefUsersIdIndexRoute
   '/api/superbase2/storage/$ref/buckets/$id/': typeof ApiSuperbase2StorageRefBucketsIdIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexRoute
   '/api/v1/projects/$ref/functions/$slug/': typeof ApiV1ProjectsRefFunctionsSlugIndexRoute
   '/project/$ref/integrations/$id/$pageId/$childId/': typeof ProjectRefIntegrationsIdPageIdChildIdIndexRoute
   '/api/platform/storage/$ref/buckets/$id/objects/list': typeof ApiPlatformStorageRefBucketsIdObjectsListRoute
@@ -2628,10 +2658,12 @@ export interface FileRoutesByFullPath {
   '/api/superbase2/storage/$ref/buckets/$id/objects/public-url': typeof ApiSuperbase2StorageRefBucketsIdObjectsPublicUrlRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/sign': typeof ApiSuperbase2StorageRefBucketsIdObjectsSignRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi': typeof ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute
   '/api/v1/projects/$ref/config/auth/signing-keys/legacy': typeof ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute
   '/api/platform/storage/$ref/buckets/$id/objects/': typeof ApiPlatformStorageRefBucketsIdObjectsIndexRoute
   '/api/platform/storage/$ref/vector-buckets/$id/indexes/': typeof ApiPlatformStorageRefVectorBucketsIdIndexesIndexRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/': typeof ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute
   '/api/v1/projects/$ref/config/auth/signing-keys/': typeof ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute
 }
 export interface FileRoutesByTo {
@@ -2923,6 +2955,7 @@ export interface FileRoutesByTo {
   '/api/superbase2/auth/$ref/users': typeof ApiSuperbase2AuthRefUsersIndexRoute
   '/api/superbase2/projects/$ref/config': typeof ApiSuperbase2ProjectsRefConfigIndexRoute
   '/api/superbase2/storage/$ref/buckets': typeof ApiSuperbase2StorageRefBucketsIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets': typeof ApiSuperbase2StorageRefVectorBucketsIndexRoute
   '/api/v1/projects/$ref/functions': typeof ApiV1ProjectsRefFunctionsIndexRoute
   '/project/$ref/integrations/$id/$pageId': typeof ProjectRefIntegrationsIdPageIdIndexRoute
   '/api/platform/auth/$ref/users/$id/factors': typeof ApiPlatformAuthRefUsersIdFactorsRoute
@@ -2941,6 +2974,7 @@ export interface FileRoutesByTo {
   '/api/platform/storage/$ref/vector-buckets/$id': typeof ApiPlatformStorageRefVectorBucketsIdIndexRoute
   '/api/superbase2/auth/$ref/users/$id': typeof ApiSuperbase2AuthRefUsersIdIndexRoute
   '/api/superbase2/storage/$ref/buckets/$id': typeof ApiSuperbase2StorageRefBucketsIdIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexRoute
   '/api/v1/projects/$ref/functions/$slug': typeof ApiV1ProjectsRefFunctionsSlugIndexRoute
   '/project/$ref/integrations/$id/$pageId/$childId': typeof ProjectRefIntegrationsIdPageIdChildIdIndexRoute
   '/api/platform/storage/$ref/buckets/$id/objects/list': typeof ApiPlatformStorageRefBucketsIdObjectsListRoute
@@ -2956,10 +2990,12 @@ export interface FileRoutesByTo {
   '/api/superbase2/storage/$ref/buckets/$id/objects/public-url': typeof ApiSuperbase2StorageRefBucketsIdObjectsPublicUrlRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/sign': typeof ApiSuperbase2StorageRefBucketsIdObjectsSignRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi': typeof ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute
   '/api/v1/projects/$ref/config/auth/signing-keys/legacy': typeof ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute
   '/api/platform/storage/$ref/buckets/$id/objects': typeof ApiPlatformStorageRefBucketsIdObjectsIndexRoute
   '/api/platform/storage/$ref/vector-buckets/$id/indexes': typeof ApiPlatformStorageRefVectorBucketsIdIndexesIndexRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects': typeof ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/indexes': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute
   '/api/v1/projects/$ref/config/auth/signing-keys': typeof ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute
 }
 export interface FileRoutesById {
@@ -3271,6 +3307,7 @@ export interface FileRoutesById {
   '/api/superbase2/auth/$ref/users/': typeof ApiSuperbase2AuthRefUsersIndexRoute
   '/api/superbase2/projects/$ref/config/': typeof ApiSuperbase2ProjectsRefConfigIndexRoute
   '/api/superbase2/storage/$ref/buckets/': typeof ApiSuperbase2StorageRefBucketsIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/': typeof ApiSuperbase2StorageRefVectorBucketsIndexRoute
   '/api/v1/projects/$ref/functions/': typeof ApiV1ProjectsRefFunctionsIndexRoute
   '/project/$ref/integrations/$id/$pageId/': typeof ProjectRefIntegrationsIdPageIdIndexRoute
   '/api/platform/auth/$ref/users/$id/factors': typeof ApiPlatformAuthRefUsersIdFactorsRoute
@@ -3289,6 +3326,7 @@ export interface FileRoutesById {
   '/api/platform/storage/$ref/vector-buckets/$id/': typeof ApiPlatformStorageRefVectorBucketsIdIndexRoute
   '/api/superbase2/auth/$ref/users/$id/': typeof ApiSuperbase2AuthRefUsersIdIndexRoute
   '/api/superbase2/storage/$ref/buckets/$id/': typeof ApiSuperbase2StorageRefBucketsIdIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexRoute
   '/api/v1/projects/$ref/functions/$slug/': typeof ApiV1ProjectsRefFunctionsSlugIndexRoute
   '/project/$ref/integrations/$id/$pageId/$childId/': typeof ProjectRefIntegrationsIdPageIdChildIdIndexRoute
   '/api/platform/storage/$ref/buckets/$id/objects/list': typeof ApiPlatformStorageRefBucketsIdObjectsListRoute
@@ -3304,10 +3342,12 @@ export interface FileRoutesById {
   '/api/superbase2/storage/$ref/buckets/$id/objects/public-url': typeof ApiSuperbase2StorageRefBucketsIdObjectsPublicUrlRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/sign': typeof ApiSuperbase2StorageRefBucketsIdObjectsSignRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi': typeof ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute
   '/api/v1/projects/$ref/config/auth/signing-keys/legacy': typeof ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute
   '/api/platform/storage/$ref/buckets/$id/objects/': typeof ApiPlatformStorageRefBucketsIdObjectsIndexRoute
   '/api/platform/storage/$ref/vector-buckets/$id/indexes/': typeof ApiPlatformStorageRefVectorBucketsIdIndexesIndexRoute
   '/api/superbase2/storage/$ref/buckets/$id/objects/': typeof ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute
+  '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/': typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute
   '/api/v1/projects/$ref/config/auth/signing-keys/': typeof ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute
 }
 export interface FileRouteTypes {
@@ -3618,6 +3658,7 @@ export interface FileRouteTypes {
     | '/api/superbase2/auth/$ref/users/'
     | '/api/superbase2/projects/$ref/config/'
     | '/api/superbase2/storage/$ref/buckets/'
+    | '/api/superbase2/storage/$ref/vector-buckets/'
     | '/api/v1/projects/$ref/functions/'
     | '/project/$ref/integrations/$id/$pageId/'
     | '/api/platform/auth/$ref/users/$id/factors'
@@ -3636,6 +3677,7 @@ export interface FileRouteTypes {
     | '/api/platform/storage/$ref/vector-buckets/$id/'
     | '/api/superbase2/auth/$ref/users/$id/'
     | '/api/superbase2/storage/$ref/buckets/$id/'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/'
     | '/api/v1/projects/$ref/functions/$slug/'
     | '/project/$ref/integrations/$id/$pageId/$childId/'
     | '/api/platform/storage/$ref/buckets/$id/objects/list'
@@ -3651,10 +3693,12 @@ export interface FileRouteTypes {
     | '/api/superbase2/storage/$ref/buckets/$id/objects/public-url'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/sign'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
     | '/api/v1/projects/$ref/config/auth/signing-keys/legacy'
     | '/api/platform/storage/$ref/buckets/$id/objects/'
     | '/api/platform/storage/$ref/vector-buckets/$id/indexes/'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/'
     | '/api/v1/projects/$ref/config/auth/signing-keys/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -3946,6 +3990,7 @@ export interface FileRouteTypes {
     | '/api/superbase2/auth/$ref/users'
     | '/api/superbase2/projects/$ref/config'
     | '/api/superbase2/storage/$ref/buckets'
+    | '/api/superbase2/storage/$ref/vector-buckets'
     | '/api/v1/projects/$ref/functions'
     | '/project/$ref/integrations/$id/$pageId'
     | '/api/platform/auth/$ref/users/$id/factors'
@@ -3964,6 +4009,7 @@ export interface FileRouteTypes {
     | '/api/platform/storage/$ref/vector-buckets/$id'
     | '/api/superbase2/auth/$ref/users/$id'
     | '/api/superbase2/storage/$ref/buckets/$id'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id'
     | '/api/v1/projects/$ref/functions/$slug'
     | '/project/$ref/integrations/$id/$pageId/$childId'
     | '/api/platform/storage/$ref/buckets/$id/objects/list'
@@ -3979,10 +4025,12 @@ export interface FileRouteTypes {
     | '/api/superbase2/storage/$ref/buckets/$id/objects/public-url'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/sign'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
     | '/api/v1/projects/$ref/config/auth/signing-keys/legacy'
     | '/api/platform/storage/$ref/buckets/$id/objects'
     | '/api/platform/storage/$ref/vector-buckets/$id/indexes'
     | '/api/superbase2/storage/$ref/buckets/$id/objects'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/indexes'
     | '/api/v1/projects/$ref/config/auth/signing-keys'
   id:
     | '__root__'
@@ -4293,6 +4341,7 @@ export interface FileRouteTypes {
     | '/api/superbase2/auth/$ref/users/'
     | '/api/superbase2/projects/$ref/config/'
     | '/api/superbase2/storage/$ref/buckets/'
+    | '/api/superbase2/storage/$ref/vector-buckets/'
     | '/api/v1/projects/$ref/functions/'
     | '/project/$ref/integrations/$id/$pageId/'
     | '/api/platform/auth/$ref/users/$id/factors'
@@ -4311,6 +4360,7 @@ export interface FileRouteTypes {
     | '/api/platform/storage/$ref/vector-buckets/$id/'
     | '/api/superbase2/auth/$ref/users/$id/'
     | '/api/superbase2/storage/$ref/buckets/$id/'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/'
     | '/api/v1/projects/$ref/functions/$slug/'
     | '/project/$ref/integrations/$id/$pageId/$childId/'
     | '/api/platform/storage/$ref/buckets/$id/objects/list'
@@ -4326,10 +4376,12 @@ export interface FileRouteTypes {
     | '/api/superbase2/storage/$ref/buckets/$id/objects/public-url'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/sign'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
     | '/api/v1/projects/$ref/config/auth/signing-keys/legacy'
     | '/api/platform/storage/$ref/buckets/$id/objects/'
     | '/api/platform/storage/$ref/vector-buckets/$id/indexes/'
     | '/api/superbase2/storage/$ref/buckets/$id/objects/'
+    | '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/'
     | '/api/v1/projects/$ref/config/auth/signing-keys/'
   fileRoutesById: FileRoutesById
 }
@@ -4438,6 +4490,7 @@ export interface RootRouteChildren {
   ApiSuperbase2AuthRefUsersIndexRoute: typeof ApiSuperbase2AuthRefUsersIndexRoute
   ApiSuperbase2ProjectsRefConfigIndexRoute: typeof ApiSuperbase2ProjectsRefConfigIndexRoute
   ApiSuperbase2StorageRefBucketsIndexRoute: typeof ApiSuperbase2StorageRefBucketsIndexRoute
+  ApiSuperbase2StorageRefVectorBucketsIndexRoute: typeof ApiSuperbase2StorageRefVectorBucketsIndexRoute
   ApiV1ProjectsRefFunctionsIndexRoute: typeof ApiV1ProjectsRefFunctionsIndexRoute
   ApiPlatformAuthRefUsersIdFactorsRoute: typeof ApiPlatformAuthRefUsersIdFactorsRoute
   ApiPlatformProjectsRefAnalyticsEndpointsNameRoute: typeof ApiPlatformProjectsRefAnalyticsEndpointsNameRoute
@@ -4454,6 +4507,7 @@ export interface RootRouteChildren {
   ApiPlatformStorageRefVectorBucketsIdIndexRoute: typeof ApiPlatformStorageRefVectorBucketsIdIndexRoute
   ApiSuperbase2AuthRefUsersIdIndexRoute: typeof ApiSuperbase2AuthRefUsersIdIndexRoute
   ApiSuperbase2StorageRefBucketsIdIndexRoute: typeof ApiSuperbase2StorageRefBucketsIdIndexRoute
+  ApiSuperbase2StorageRefVectorBucketsIdIndexRoute: typeof ApiSuperbase2StorageRefVectorBucketsIdIndexRoute
   ApiV1ProjectsRefFunctionsSlugIndexRoute: typeof ApiV1ProjectsRefFunctionsSlugIndexRoute
   ApiPlatformStorageRefBucketsIdObjectsListRoute: typeof ApiPlatformStorageRefBucketsIdObjectsListRoute
   ApiPlatformStorageRefBucketsIdObjectsListV2Route: typeof ApiPlatformStorageRefBucketsIdObjectsListV2Route
@@ -4468,10 +4522,12 @@ export interface RootRouteChildren {
   ApiSuperbase2StorageRefBucketsIdObjectsPublicUrlRoute: typeof ApiSuperbase2StorageRefBucketsIdObjectsPublicUrlRoute
   ApiSuperbase2StorageRefBucketsIdObjectsSignRoute: typeof ApiSuperbase2StorageRefBucketsIdObjectsSignRoute
   ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute: typeof ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute
+  ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute: typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute
   ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute: typeof ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute
   ApiPlatformStorageRefBucketsIdObjectsIndexRoute: typeof ApiPlatformStorageRefBucketsIdObjectsIndexRoute
   ApiPlatformStorageRefVectorBucketsIdIndexesIndexRoute: typeof ApiPlatformStorageRefVectorBucketsIdIndexesIndexRoute
   ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute: typeof ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute
+  ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute: typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute
   ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute: typeof ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute
 }
 
@@ -6577,6 +6633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSuperbase2StorageRefBucketsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/superbase2/storage/$ref/vector-buckets/': {
+      id: '/api/superbase2/storage/$ref/vector-buckets/'
+      path: '/api/superbase2/storage/$ref/vector-buckets'
+      fullPath: '/api/superbase2/storage/$ref/vector-buckets/'
+      preLoaderRoute: typeof ApiSuperbase2StorageRefVectorBucketsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/projects/$ref/api-keys/$id': {
       id: '/api/v1/projects/$ref/api-keys/$id'
       path: '/$id'
@@ -6745,6 +6808,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSuperbase2StorageRefBucketsIdEmptyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/superbase2/storage/$ref/vector-buckets/$id/': {
+      id: '/api/superbase2/storage/$ref/vector-buckets/$id/'
+      path: '/api/superbase2/storage/$ref/vector-buckets/$id'
+      fullPath: '/api/superbase2/storage/$ref/vector-buckets/$id/'
+      preLoaderRoute: typeof ApiSuperbase2StorageRefVectorBucketsIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/projects/$ref/functions/$slug/': {
       id: '/api/v1/projects/$ref/functions/$slug/'
       path: '/api/v1/projects/$ref/functions/$slug'
@@ -6876,6 +6946,20 @@ declare module '@tanstack/react-router' {
       path: '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi'
       fullPath: '/api/superbase2/storage/$ref/buckets/$id/objects/sign-multi'
       preLoaderRoute: typeof ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/': {
+      id: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/'
+      path: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes'
+      fullPath: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/'
+      preLoaderRoute: typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName': {
+      id: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
+      path: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
+      fullPath: '/api/superbase2/storage/$ref/vector-buckets/$id/indexes/$indexName'
+      preLoaderRoute: typeof ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/projects/$ref/config/auth/signing-keys/': {
@@ -7786,6 +7870,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiSuperbase2ProjectsRefConfigIndexRoute,
   ApiSuperbase2StorageRefBucketsIndexRoute:
     ApiSuperbase2StorageRefBucketsIndexRoute,
+  ApiSuperbase2StorageRefVectorBucketsIndexRoute:
+    ApiSuperbase2StorageRefVectorBucketsIndexRoute,
   ApiV1ProjectsRefFunctionsIndexRoute: ApiV1ProjectsRefFunctionsIndexRoute,
   ApiPlatformAuthRefUsersIdFactorsRoute: ApiPlatformAuthRefUsersIdFactorsRoute,
   ApiPlatformProjectsRefAnalyticsEndpointsNameRoute:
@@ -7814,6 +7900,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSuperbase2AuthRefUsersIdIndexRoute: ApiSuperbase2AuthRefUsersIdIndexRoute,
   ApiSuperbase2StorageRefBucketsIdIndexRoute:
     ApiSuperbase2StorageRefBucketsIdIndexRoute,
+  ApiSuperbase2StorageRefVectorBucketsIdIndexRoute:
+    ApiSuperbase2StorageRefVectorBucketsIdIndexRoute,
   ApiV1ProjectsRefFunctionsSlugIndexRoute:
     ApiV1ProjectsRefFunctionsSlugIndexRoute,
   ApiPlatformStorageRefBucketsIdObjectsListRoute:
@@ -7842,6 +7930,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiSuperbase2StorageRefBucketsIdObjectsSignRoute,
   ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute:
     ApiSuperbase2StorageRefBucketsIdObjectsSignMultiRoute,
+  ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute:
+    ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexNameRoute,
   ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute:
     ApiV1ProjectsRefConfigAuthSigningKeysLegacyRoute,
   ApiPlatformStorageRefBucketsIdObjectsIndexRoute:
@@ -7850,6 +7940,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPlatformStorageRefVectorBucketsIdIndexesIndexRoute,
   ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute:
     ApiSuperbase2StorageRefBucketsIdObjectsIndexRoute,
+  ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute:
+    ApiSuperbase2StorageRefVectorBucketsIdIndexesIndexRoute,
   ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute:
     ApiV1ProjectsRefConfigAuthSigningKeysIndexRoute,
 }

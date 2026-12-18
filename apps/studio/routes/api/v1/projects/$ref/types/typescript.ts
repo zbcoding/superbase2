@@ -9,10 +9,10 @@ export const Route = createFileRoute('/api/v1/projects/$ref/types/typescript')({
   server: {
     handlers: createApiHandlers(
       {
-        GET: async ({ request }) => {
+        GET: async ({ request, params }) => {
           const headers = constructHeaders(Object.fromEntries(request.headers))
 
-          const response = await generateTypescriptTypes({ headers })
+          const response = await generateTypescriptTypes({ headers, ref: params.ref }) // sb2: project's database
 
           if (isStudioError(response)) {
             return Response.json({ message: response.message }, { status: response.code ?? 500 })

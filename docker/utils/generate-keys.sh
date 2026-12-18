@@ -10,7 +10,7 @@
 #   sh generate-keys.sh --update-env # Prints keys and writes them to .env without asking
 #   sh generate-keys.sh --coolify    # Output only required Coolify env vars (paste into panel)
 #
-# Without a terminal on standard input, --update-env is required.
+# Without a terminal on standard input, pass --update-env or --coolify.
 #
 # Portions of this code are derived from Inder Singh's setup.sh shell script.
 # Copyright 2025 Inder Singh. Licensed under Apache License 2.0.
@@ -22,7 +22,7 @@ set -e
 #   --update-env           write .env without asking
 #   no flag, terminal      ask first, write on "y"
 #   no flag, no terminal   exit 1
-if [ "$1" = "--update-env" ]; then
+if [ "$1" = "--update-env" ] || [ "$1" = "--coolify" ]; then
     ask_before_write="no"
 elif test -t 0; then
     ask_before_write="yes"

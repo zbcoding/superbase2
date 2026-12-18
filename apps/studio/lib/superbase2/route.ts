@@ -1,4 +1,5 @@
 import { guardSb2, guardSb2Project, requireAuth, type GuardResult } from './auth'
+import { isSuperBase2Enabled } from './projects'
 import { createApiHandlers, type ApiHandler, type ApiHandlerContext } from '@/lib/api/apiWrapper'
 
 type ApiMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -8,8 +9,11 @@ type ApiMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  * - `auth`: basic-auth only (per-project auth/storage admin routes)
  * - `sb2`: basic-auth + CSRF
  * - `project`: basic-auth + CSRF + SB2 enabled + `$ref` names a known project
+ * - `upstreamProject`: for upstream routes sb2 makes project-aware. `project`
+ *   while SB2 is enabled; with SB2 disabled the route must keep working as
+ *   plain self-hosted Studio, so only basic-auth applies.
  */
-export type Sb2Guard = 'auth' | 'sb2' | 'project'
+export type Sb2Guard = 'auth' | 'sb2' | 'project' | 'upstreamProject'
 
 function runGuard(guard: Sb2Guard, { request, params }: ApiHandlerContext): GuardResult {
   switch (guard) {
@@ -19,6 +23,8 @@ function runGuard(guard: Sb2Guard, { request, params }: ApiHandlerContext): Guar
       return guardSb2(request)
     case 'project':
       return guardSb2Project(request, params.ref)
+    case 'upstreamProject':
+      return isSuperBase2Enabled() ? guardSb2Project(request, params.ref) : requireAuth(request)
   }
 }
 

@@ -9,16 +9,21 @@ export const Route = createFileRoute('/api/v1/projects/$ref/database/migrations'
   server: {
     handlers: createApiHandlers(
       {
-        GET: async ({ request }) => {
+        GET: async ({ request, params }) => {
           const headers = constructHeaders(Object.fromEntries(request.headers))
-          const { data, error } = await listMigrationVersions({ headers })
+          const { data, error } = await listMigrationVersions({ headers, ref: params.ref }) // sb2
 
           return error ? pgMetaErrorResponse(error) : Response.json(data)
         },
-        POST: async ({ request }) => {
+        POST: async ({ request, params }) => {
           const headers = constructHeaders(Object.fromEntries(request.headers))
           const { query, name } = await parseJsonBody<{ query: string; name?: string }>(request)
-          const { data, error } = await applyAndTrackMigrations({ query, name, headers })
+          const { data, error } = await applyAndTrackMigrations({
+            query,
+            name,
+            headers,
+            ref: params.ref,
+          }) // sb2
 
           return error ? pgMetaErrorResponse(error) : Response.json(data)
         },

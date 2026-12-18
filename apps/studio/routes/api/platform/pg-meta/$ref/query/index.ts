@@ -17,7 +17,7 @@ export const Route = createFileRoute('/api/platform/pg-meta/$ref/query/')({
           return error ? pgMetaErrorResponse(error) : Response.json(data)
         },
       },
-      { guard: 'project', withAuth: true }
+      { guard: 'upstreamProject', withAuth: true }
     ),
   },
 })

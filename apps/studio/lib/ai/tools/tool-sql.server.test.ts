@@ -59,6 +59,20 @@ describe('ai/tools/tool-sql runPgMetaQuery', () => {
     expect(executeQuery).toHaveBeenCalledWith({ query: 'select 1' })
   })
 
+  // sb2: one Studio serves many projects, so a missing ref silently queries the main database
+  it("queries the tool context's project database off platform", async () => {
+    state.isPlatform = false
+    const actual = await vi.importActual<{ executeSql: typeof executeSql }>(
+      '@/data/sql/execute-sql-mutation'
+    )
+    vi.mocked(executeSql).mockImplementation(actual.executeSql)
+    vi.mocked(executeQuery).mockResolvedValue({ data: [], error: undefined })
+
+    await runPgMetaQuery(CTX, pgMeta.schemas.list())
+
+    expect(executeQuery).toHaveBeenCalledWith(expect.objectContaining({ ref: CTX.projectRef }))
+  })
+
   it('surfaces the database error instead of an empty result off platform', async () => {
     state.isPlatform = false
     // Mirror executeSql's handling: a result with a `data` key counts as success.
