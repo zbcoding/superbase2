@@ -47,8 +47,13 @@ services:
           "-e",
           "fetch('http://localhost:3000/api/superbase2/health').then((r) => {if (r.status !== 200) throw new Error(r.status)})"
         ]
+      # Every check forks a process inside the container (a whole Node runtime
+      # here), so steady-state checks stay at 30s; start_interval keeps boot and
+      # deploy readiness as fast as the old 5s interval.
       timeout: 10s
-      interval: 5s
+      interval: 30s
+      start_period: 60s
+      start_interval: 2s
       retries: 3
     depends_on:
       analytics:
@@ -388,7 +393,9 @@ services:
           "http://localhost:9999/health"
         ]
       timeout: 5s
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       retries: 3
     depends_on:
       db-setup:
@@ -596,9 +603,10 @@ services:
           "http://storage:5000/status"
         ]
       timeout: 5s
-      interval: 5s
+      interval: 30s
       retries: 3
-      start_period: 10s
+      start_period: 30s
+      start_interval: 2s
     environment:
       ANON_KEY: ${ANON_KEY}
       SERVICE_KEY: ${SERVICE_ROLE_KEY}
@@ -655,7 +663,9 @@ services:
           "health"
         ]
       timeout: 5s
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       retries: 3
     environment:
       IMGPROXY_BIND: ":5001"
@@ -675,6 +685,15 @@ services:
       db:
         # Disable this if you are using an external Postgres database
         condition: service_healthy
+    healthcheck:
+      # Replaces the image's built-in check, which starts Node every 5s. Same
+      # port-listen probe as realtime: 8080 == 0x1F90 in /proc/net/tcp.
+      test: ["CMD-SHELL", "awk '$2 ~ /:1F90$/ && $4 == \"0A\" {f=1} END{exit !f}' /proc/net/tcp /proc/net/tcp6"]
+      timeout: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+      retries: 3
     environment:
       PG_META_PORT: 8080
       PG_META_DB_HOST: db
@@ -906,10 +925,11 @@ services:
         "-h",
         "localhost"
         ]
-      interval: 5s
+      interval: 30s
       timeout: 5s
       retries: 10
       start_period: 60s
+      start_interval: 2s
     environment:
       POSTGRES_HOST: /var/run/postgresql
       PGPORT: 5432
@@ -984,7 +1004,9 @@ services:
           "http://vector:9001/health"
         ]
       timeout: 5s
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       retries: 3
     environment:
       LOGFLARE_PUBLIC_ACCESS_TOKEN: ${LOGFLARE_PUBLIC_ACCESS_TOKEN}

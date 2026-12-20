@@ -34,8 +34,12 @@ services:
           "--spider",
           "http://localhost:9999/health"
         ]
+      # Checks fork a process in the container; keep steady-state checks rare
+      # across many projects, but probe fast while the container boots.
       timeout: 5s
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       retries: 3
     environment:
       GOTRUE_API_HOST: 0.0.0.0
@@ -171,7 +175,9 @@ services:
           "http://storage-{{PROJECT_NAME}}:5000/status"
         ]
       timeout: 5s
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       retries: 3
     environment:
       ANON_KEY: ${PROJECT_ANON_KEY}
@@ -213,7 +219,9 @@ services:
     healthcheck:
       test: ["CMD", "imgproxy", "health"]
       timeout: 5s
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
       retries: 3
     environment:
       IMGPROXY_BIND: ":5001"
@@ -229,6 +237,15 @@ services:
     restart: unless-stopped
     networks:
       - supabase_default
+    healthcheck:
+      # Replaces the image's built-in check, which starts Node every 5s. Port-listen
+      # probe: 8080 == 0x1F90 in /proc/net/tcp.
+      test: ["CMD-SHELL", "awk '$2 ~ /:1F90$/ && $4 == \"0A\" {f=1} END{exit !f}' /proc/net/tcp /proc/net/tcp6"]
+      timeout: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+      retries: 3
     environment:
       PG_META_PORT: 8080
       PG_META_DB_HOST: ${POSTGRES_HOST}
