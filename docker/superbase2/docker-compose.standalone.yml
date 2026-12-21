@@ -189,7 +189,7 @@ services:
   studio:
     container_name: supabase-studio
     # Pre-built image of this release (docker/superbase2/release.sh bumps the pin)
-    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0}
+    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0-rc.1}
     # To build from source instead, comment out the image line above and uncomment:
     # build:
     #   context: ..

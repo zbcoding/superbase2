@@ -34,7 +34,7 @@ services:
   # ────────────────────────────────────────────────────────────────────────────
   studio:
     container_name: supabase-studio
-    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0}
+    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0-rc.1}
     pull_policy: always
     restart: unless-stopped
     expose:
