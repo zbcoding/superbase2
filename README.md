@@ -31,17 +31,7 @@ SuperBase² is designed so that updating Supabase is painless:
 - **Minimal modifications to existing Supabase files.** The bulk of SuperBase² is new files in new directories. A small set of upstream Studio files are modified in-place to wire in the sb2 routing, auth, and per-project route handlers — they're all listed in [`SB2_MODIFIED_FILES.md`](./SB2_MODIFIED_FILES.md). The core integration point is `apps/studio/server.ts`, which runs the rewrites in `apps/studio/lib/superbase2/rewrites.ts` to route `/api/platform/**` to the sb2 handlers.
 - **`git pull` just works for nearly everything.** Because most upstream files are untouched, pulling new Supabase releases conflicts only on the small set listed in [`SB2_MODIFIED_FILES.md`](./SB2_MODIFIED_FILES.md). When resolving an upstream merge, scrutinize each file in that document — everything else can usually take-upstream safely.
 - **Stock Docker images for all services.** Per-project services (GoTrue, PostgREST, Realtime, Storage, Edge Functions, postgres-meta) use the exact same official Supabase Docker images — no forks, no custom builds. When Supabase releases a new version, pull and restart. The Studio is the one exception: it must be built from this fork's source because the SuperBase² API routes live inside it.
-- **Upgrade detection built in.** The `/sb2` dashboard checks Docker Hub for newer image tags and shows a banner when updates are available, along with the exact commands to run.
-
-```
-# Upgrading (VPS / bare metal):
-git pull upstream master
-docker compose -f docker-compose.yml -f docker-compose.superbase2.yml pull
-docker compose -f docker-compose.yml -f docker-compose.superbase2.yml up -d
-
-# Upgrading (Coolify): merge upstream, then re-generate the Coolify compose file.
-# See the Coolify section below for details.
-```
+- **Tested releases.** Each SuperBase² release pins the Studio image and every Supabase image it was tested with, and `master` only moves when a release is published. The `/sb2` dashboard shows when a newer release is available. Script installs update with `./superbase2.sh update`, which backs up every database first; Coolify installs back up and redeploy. See [Updating](docker/superbase2/README.md#updating).
 
 ## Architecture
 
@@ -109,9 +99,9 @@ Or non-interactively:
 
 Coolify expects a single compose file — it does not support the multi-file `-f … -f …` syntax. A pre-merged `docker-compose.coolify.yml` is provided for this.
 
-1. Fork this repo on GitHub, push your SuperBase² changes, and merge to your master branch.
-2. In Coolify: **New Resource → Docker Compose**
-3. Git source: your fork, master branch
+1. In Coolify: **New Resource → Docker Compose**
+2. Git source: `https://github.com/zbcoding/superbase2`, branch `master`. `master` only moves when a release is published. To run your own changes, use your fork instead.
+3. Turn off **Auto Deploy** if your Coolify offers it, so an update only happens when you redeploy, after a backup.
 4. Base directory: `/docker`
 5. Docker Compose Location: `/docker/docker-compose.coolify.yml`
 6. Coolify shows all the environment variables from Supabase's `.env.example` in its GUI. Generate secrets locally and fill them in:
@@ -149,13 +139,7 @@ cd docker/superbase2
 ./superbase2.sh setup myproject   # create + start in one step
 ```
 
-**Upgrading on Coolify:** When Supabase releases updates, merge upstream into your fork. The upstream `docker-compose.yml` will update cleanly (SuperBase² never modifies it). Then regenerate the merged Coolify file — the simplest way is to run the merge locally:
-
-```bash
-git pull upstream master
-# Re-merge: copy upstream docker-compose.yml, apply the superbase2 overlay changes
-# The overlay (docker-compose.superbase2.yml) is the source of truth for SB2 changes
-```
+**Updating on Coolify:** when the `/sb2` dashboard shows a new release, back up the database with the command it shows, then click **Redeploy**. If you deploy from a fork, sync it with this repo's `master` first. See [Updating](docker/superbase2/README.md#updating).
 
 **Why a merged file instead of the overlay:** Coolify does not support Docker Compose's multi-file `-f` flag. The `docker-compose.coolify.yml` is a pre-merged copy of `docker-compose.yml` + `docker-compose.superbase2.yml`. The overlay file remains the canonical source for SuperBase² changes.
 
