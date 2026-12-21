@@ -1043,95 +1043,56 @@ EOSQL
     done
 }
 
-_init_project_db() {
-    local name="$1"
-    local db_name="$2"
-    local jwt_secret="$3"
-    local jwt_exp="$4"
-    local db_password="$5"
-
-    _ensure_project_db_role "$db_name" "$db_password"
-
-    # Create the database — check for "already exists" explicitly
+# What a project database needs for the sb2 services to run, created only
+# where it's missing. Run by create and on every start (_start_project), so a
+# database created by an older sb2 version is repaired on the next deploy:
+# without graphql_public, for one, PostgREST fails every request.
+# It never touches schemas that already exist or the public schema, so access
+# a user revoked stays revoked. Create-only setup is in _init_project_db.
+_ensure_project_db() {
+    local db_name="$1"
     local db_ctr
-    db_ctr=$(db_container)
-    if ! docker exec "$db_ctr" psql -U supabase_admin -c "CREATE DATABASE \"$db_name\" OWNER \"$db_name\";" 2>&1; then
-        if docker exec "$db_ctr" psql -U supabase_admin -tAc "SELECT 1 FROM pg_database WHERE datname='$db_name';" | grep -q 1; then
-            echo "Database '$db_name' already exists — taking ownership."
-            docker exec "$db_ctr" psql -U supabase_admin -c "ALTER DATABASE \"$db_name\" OWNER TO \"$db_name\";"
-        else
-            echo "Error: Failed to create database '$db_name'."
-            exit 1
-        fi
-    fi
-
-    # Escape single quotes in jwt_secret for safe SQL interpolation
-    local safe_jwt_secret="${jwt_secret//\'/\'\'}"
-
-    # Validate jwt_exp is numeric
-    if ! [[ "$jwt_exp" =~ ^[0-9]+$ ]]; then
-        echo "Error: JWT expiry must be numeric, got '$jwt_exp'"
+    # psql -d "" would connect to the main postgres database instead.
+    if [ -z "$db_name" ]; then
+        echo "Error: _ensure_project_db needs a project database name"
         exit 1
     fi
+    db_ctr=$(db_container)
+    # Unquoted heredoc: \$ escapes are literal dollars for Postgres.
+    docker exec -i "$db_ctr" psql -U supabase_admin -v ON_ERROR_STOP=1 -q -d "$db_name" <<EOSQL
+DO \$\$
+BEGIN
+  -- GoTrue and Storage create their tables on first run; the default
+  -- privileges are what let the SQL editor and pg-meta (connected as the
+  -- project role) browse auth.users and storage.objects.
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') THEN
+    CREATE SCHEMA auth AUTHORIZATION supabase_auth_admin;
+    GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role, "$db_name";
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT SELECT ON TABLES TO "$db_name";
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'storage') THEN
+    CREATE SCHEMA storage AUTHORIZATION supabase_storage_admin;
+    GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role, "$db_name";
+    ALTER DEFAULT PRIVILEGES FOR ROLE supabase_storage_admin IN SCHEMA storage GRANT SELECT ON TABLES TO "$db_name";
+  END IF;
+  -- PostgREST's db-schemas (PGRST_DB_SCHEMAS) lists it.
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'graphql_public') THEN
+    CREATE SCHEMA graphql_public;
+    GRANT USAGE ON SCHEMA graphql_public TO anon, authenticated, service_role, "$db_name";
+  END IF;
+  -- The project role is not a member of anon/authenticated/service_role, so
+  -- it needs its own grant, or uuid_generate_v4() and friends are
+  -- unresolvable over DATABASE_URL even though they are on the search_path.
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions') THEN
+    CREATE SCHEMA extensions;
+    GRANT USAGE ON SCHEMA extensions TO anon, authenticated, service_role, "$db_name";
+  END IF;
+END \$\$;
 
-    # Apply the same role passwords and extensions as the default database.
-    # The roles already exist globally, we just need to set up the schemas.
-    # Uses an unquoted heredoc so $db_name, $safe_jwt_secret, and $jwt_exp
-    # are expanded by the shell. The only literal $ needed is in \$user
-    # (the Postgres search_path variable), which is escaped with backslash.
-    docker exec -i "$db_ctr" psql -U supabase_admin -v ON_ERROR_STOP=1 -d "$db_name" <<EOSQL
--- Set JWT config
-ALTER DATABASE "$db_name" SET "app.settings.jwt_secret" TO '$safe_jwt_secret';
-ALTER DATABASE "$db_name" SET "app.settings.jwt_exp" TO '$jwt_exp';
-
--- The _realtime and realtime schemas are created on every start by
--- _ensure_realtime_db(), owned by Realtime's own role.
-
--- Create storage schema (if needed by storage service)
-CREATE SCHEMA IF NOT EXISTS storage;
-ALTER SCHEMA storage OWNER TO supabase_storage_admin;
-GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
-ALTER ROLE supabase_storage_admin SET search_path TO 'storage', 'public', 'extensions', 'auth';
-
--- Create auth schema
-CREATE SCHEMA IF NOT EXISTS auth;
-ALTER SCHEMA auth OWNER TO supabase_auth_admin;
-GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
-ALTER ROLE supabase_auth_admin SET search_path TO 'auth', 'public', 'extensions';
-
--- Create graphql_public schema (required by PostgREST's default db-schemas config)
-CREATE SCHEMA IF NOT EXISTS graphql_public;
-GRANT USAGE ON SCHEMA graphql_public TO anon, authenticated, service_role;
-
--- public is owned by pg_database_owner, which resolves to the project role now
--- that it owns the database. Reassert it: a database created by an earlier sb2
--- version can have public owned by supabase_admin directly, and then database
--- ownership alone does not grant CREATE.
-ALTER SCHEMA public OWNER TO pg_database_owner;
-
--- Grant schema usage
-GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-
--- The grants above only cover objects created by supabase_admin (the role
--- running this). Tables the user creates over DATABASE_URL, or that pg-meta
--- creates for the table editor, are owned by the project role — without these,
--- PostgREST cannot see any of them.
-ALTER DEFAULT PRIVILEGES FOR ROLE "$db_name" IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES FOR ROLE "$db_name" IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES FOR ROLE "$db_name" IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-
--- Read access to the service-managed schemas, so the SQL editor and pg-meta
--- (both connect as the project role) can browse auth.users and storage.objects.
--- Scoped to this database rather than granted via pg_read_all_data, which would
--- also expose the main postgres database. The tables do not exist yet — GoTrue
--- and Storage create them on first run — so the default-privilege grants are
--- what actually apply.
-GRANT USAGE ON SCHEMA auth, storage TO "$db_name";
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_auth_admin IN SCHEMA auth GRANT SELECT ON TABLES TO "$db_name";
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_storage_admin IN SCHEMA storage GRANT SELECT ON TABLES TO "$db_name";
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pgjwt WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA extensions;
 
 -- Confine this project's credential to this project's database. PUBLIC holds
 -- CONNECT by default, which would make the per-project password meaningless.
@@ -1146,25 +1107,6 @@ GRANT CONNECT ON DATABASE "$db_name" TO authenticator;
 GRANT CONNECT ON DATABASE "$db_name" TO anon;
 GRANT CONNECT ON DATABASE "$db_name" TO authenticated;
 GRANT CONNECT ON DATABASE "$db_name" TO service_role;
-
--- Create extensions schema and extensions
-CREATE SCHEMA IF NOT EXISTS extensions;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
-CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
-CREATE EXTENSION IF NOT EXISTS pgjwt WITH SCHEMA extensions;
-CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA extensions;
-
--- Add extensions schema to the default search_path so functions like
--- uuid_generate_v4() work without schema-qualifying them.
-ALTER DATABASE "$db_name" SET search_path TO "\$user", public, extensions;
-
--- Grant usage so all roles can access extension functions. The project role is
--- not a member of anon/authenticated/service_role, so it needs its own grant —
--- without it uuid_generate_v4() and friends are unresolvable over DATABASE_URL
--- even though they are on the search_path.
-GRANT USAGE ON SCHEMA extensions TO anon, authenticated, service_role;
-GRANT USAGE ON SCHEMA extensions TO "$db_name";
-GRANT USAGE ON SCHEMA graphql_public TO "$db_name";
 
 -- PostgREST schema-cache invalidation. The supabase/postgres image installs
 -- these into the "postgres" database at cluster init only; a project database
@@ -1227,12 +1169,86 @@ BEGIN
   END LOOP;
 END; \$\$;
 
--- CREATE EVENT TRIGGER has no IF NOT EXISTS, and this function is re-run on
--- existing projects, so drop first.
+-- CREATE EVENT TRIGGER has no IF NOT EXISTS, so drop first.
 DROP EVENT TRIGGER IF EXISTS pgrst_ddl_watch;
 DROP EVENT TRIGGER IF EXISTS pgrst_drop_watch;
 CREATE EVENT TRIGGER pgrst_ddl_watch ON ddl_command_end EXECUTE PROCEDURE extensions.pgrst_ddl_watch();
 CREATE EVENT TRIGGER pgrst_drop_watch ON sql_drop EXECUTE PROCEDURE extensions.pgrst_drop_watch();
+EOSQL
+}
+
+_init_project_db() {
+    local name="$1"
+    local db_name="$2"
+    local jwt_secret="$3"
+    local jwt_exp="$4"
+    local db_password="$5"
+
+    _ensure_project_db_role "$db_name" "$db_password"
+
+    # Create the database — check for "already exists" explicitly
+    local db_ctr
+    db_ctr=$(db_container)
+    if ! docker exec "$db_ctr" psql -U supabase_admin -c "CREATE DATABASE \"$db_name\" OWNER \"$db_name\";" 2>&1; then
+        if docker exec "$db_ctr" psql -U supabase_admin -tAc "SELECT 1 FROM pg_database WHERE datname='$db_name';" | grep -q 1; then
+            echo "Database '$db_name' already exists — taking ownership."
+            docker exec "$db_ctr" psql -U supabase_admin -c "ALTER DATABASE \"$db_name\" OWNER TO \"$db_name\";"
+        else
+            echo "Error: Failed to create database '$db_name'."
+            exit 1
+        fi
+    fi
+
+    # Escape single quotes in jwt_secret for safe SQL interpolation
+    local safe_jwt_secret="${jwt_secret//\'/\'\'}"
+
+    # Validate jwt_exp is numeric
+    if ! [[ "$jwt_exp" =~ ^[0-9]+$ ]]; then
+        echo "Error: JWT expiry must be numeric, got '$jwt_exp'"
+        exit 1
+    fi
+
+    # Service schemas, extensions, CONNECT grants and PostgREST's triggers.
+    # The _realtime and realtime schemas come from _ensure_realtime_db() on
+    # every start, owned by Realtime's own role.
+    _ensure_project_db "$db_name"
+
+    # Create-only: grants on public and settings a user may change later, so
+    # they are never re-applied (see _ensure_project_db).
+    # Uses an unquoted heredoc so $db_name, $safe_jwt_secret, and $jwt_exp
+    # are expanded by the shell. The only literal $ needed is in \$user
+    # (the Postgres search_path variable), which is escaped with backslash.
+    docker exec -i "$db_ctr" psql -U supabase_admin -v ON_ERROR_STOP=1 -d "$db_name" <<EOSQL
+-- Set JWT config
+ALTER DATABASE "$db_name" SET "app.settings.jwt_secret" TO '$safe_jwt_secret';
+ALTER DATABASE "$db_name" SET "app.settings.jwt_exp" TO '$jwt_exp';
+
+ALTER ROLE supabase_storage_admin SET search_path TO 'storage', 'public', 'extensions', 'auth';
+ALTER ROLE supabase_auth_admin SET search_path TO 'auth', 'public', 'extensions';
+
+-- public is owned by pg_database_owner, which resolves to the project role now
+-- that it owns the database. Reassert it: a database created by an earlier sb2
+-- version can have public owned by supabase_admin directly, and then database
+-- ownership alone does not grant CREATE.
+ALTER SCHEMA public OWNER TO pg_database_owner;
+
+-- Grant schema usage
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+
+-- The grants above only cover objects created by supabase_admin (the role
+-- running this). Tables the user creates over DATABASE_URL, or that pg-meta
+-- creates for the table editor, are owned by the project role — without these,
+-- PostgREST cannot see any of them.
+ALTER DEFAULT PRIVILEGES FOR ROLE "$db_name" IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE "$db_name" IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE "$db_name" IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
+
+-- Add extensions schema to the default search_path so functions like
+-- uuid_generate_v4() work without schema-qualifying them.
+ALTER DATABASE "$db_name" SET search_path TO "\$user", public, extensions;
 EOSQL
 
     echo "Database '$db_name' initialized."
@@ -1542,6 +1558,7 @@ _start_project() {
     # Realtime's database role and schemas must exist before its container
     # starts, and its credentials land in the .env compose reads below.
     _ensure_realtime_db "$name"
+    _ensure_project_db "$(grep "^PROJECT_DB=" "$project_dir/.env" | cut -d= -f2-)"
 
     # The functions network is external to the compose file; it must exist
     # before `up`, with Kong and Postgres on it.
