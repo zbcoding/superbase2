@@ -38,6 +38,7 @@ jobs:
 
       # A release publishes :<version> (what the compose files pin) and :latest
       # (for installs from before releases that still set STUDIO_IMAGE_TAG=latest).
+      # A release candidate (sb2-v0.2.0-rc.1) publishes only :<version>.
       # Any other ref gets a moving tag named after the branch, so a development
       # build can never overwrite an image that installs are running.
       - name: Resolve version and image tags
@@ -46,18 +47,29 @@ jobs:
           image="${IMAGE_REGISTRY}/${IMAGE_NAME}"
           if [[ "$GITHUB_REF" == refs/tags/sb2-v* ]]; then
             version="${GITHUB_REF_NAME#sb2-v}"
+            base="${version%%-*}"
             pin='superbase2-studio:${STUDIO_IMAGE_TAG:-'"$version"'}'
             for f in docker/docker-compose.coolify.yml docker/docker-compose.superbase2.yml docker/superbase2/docker-compose.standalone.yml; do
               grep -qF "$pin" "$f" || { echo "::error file=$f::Studio is not pinned to $version. Cut releases with docker/superbase2/release.sh."; exit 1; }
             done
-            grep -qx "## $version" docker/superbase2/CHANGELOG.md || { echo "::error::docker/superbase2/CHANGELOG.md has no '## $version' section."; exit 1; }
-            tags="$image:$version"$'\n'"$image:latest"
+            grep -qx "## $base" docker/superbase2/CHANGELOG.md || { echo "::error::docker/superbase2/CHANGELOG.md has no '## $base' section."; exit 1; }
+            tags="$image:$version"
+            if [ "$version" = "$base" ]; then
+              prerelease=false
+              tags+=$'\n'"$image:latest"
+            else
+              prerelease=true
+            fi
           else
             version=""
+            base=""
+            prerelease=false
             tags="$image:$GITHUB_REF_NAME"
           fi
           tags+=$'\n'"$image:$GITHUB_SHA"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           { echo 'tags<<EOF'; echo "$tags"; echo EOF; } >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
@@ -96,7 +108,7 @@ jobs:
       # the latest release, and a redeploy must then get it. force=false makes
       # this a fast-forward; anything else fails the run.
       - name: Fast-forward master to the release
-        if: success() && steps.meta.outputs.version != ''
+        if: success() && steps.meta.outputs.version != '' && steps.meta.outputs.prerelease == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -108,10 +120,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.meta.outputs.version }}
+          BASE: ${{ steps.meta.outputs.base }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
         run: |
-          awk -v want="## $VERSION" '$0 == want {on=1; next} /^## / && on {exit} on' \
+          awk -v want="## $BASE" '$0 == want {on=1; next} /^## / && on {exit} on' \
             docker/superbase2/CHANGELOG.md > release-notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease="$PRERELEASE" \
             --title "SuperBase² $VERSION" --notes-file release-notes.md
 
       - name: Print pushed image

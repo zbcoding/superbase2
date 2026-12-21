@@ -2680,10 +2680,11 @@ cmd_verify() {
 
 _git() { git -C "$DOCKER_DIR" "$@"; }
 
-# Release version (0.2.0) a commit belongs to, or "unreleased".
+# Release version (0.2.0) a commit belongs to, or "unreleased". Release
+# candidates only exist for testing on development, so they don't count.
 _release_of() {
     local tag
-    if tag=$(_git describe --tags --abbrev=0 --match 'sb2-v*' "$1" 2>/dev/null); then
+    if tag=$(_git describe --tags --abbrev=0 --match 'sb2-v*' --exclude 'sb2-v*-rc.*' "$1" 2>/dev/null); then
         echo "${tag#sb2-v}"
     else
         echo unreleased

@@ -3,19 +3,25 @@
 # Cut a SuperBase² release (maintainers only). Run on the development branch
 # after the release has been tested there:
 #
+#   ./release.sh 0.2.0-rc.1   # release candidate, to test on development
 #   ./release.sh 0.2.0
 #
 # Pins the Studio image to :<version> in every compose file, commits, tags
 # sb2-v<version>, and pushes development and the tag. CI then builds the
 # Studio image, fast-forwards master to the tag, and publishes the GitHub
-# release with the version's CHANGELOG.md section as its notes.
+# release with the version's CHANGELOG.md section as its notes. A release
+# candidate gets its image and a GitHub pre-release, but master, :latest and
+# the dashboard banner (which ignores pre-releases) stay as they are.
 
 set -euo pipefail
 
 die() { echo "Error: $*" >&2; exit 1; }
 
 version="${1:-}"
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "usage: $0 <major.minor.patch>"
+[[ $version =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]] \
+    || die "usage: $0 <major.minor.patch>[-rc.N]"
+base="${BASH_REMATCH[1]}"
+candidate="${BASH_REMATCH[2]}"
 tag="sb2-v$version"
 
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -28,20 +34,23 @@ compose_files=(
 
 [ "$(git rev-parse --abbrev-ref HEAD)" = development ] || die "release from the development branch."
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "commit or stash your changes first."
-grep -qx "## $version" docker/superbase2/CHANGELOG.md \
-    || die "add a '## $version' section to docker/superbase2/CHANGELOG.md first."
+grep -qx "## $base" docker/superbase2/CHANGELOG.md \
+    || die "add a '## $base' section to docker/superbase2/CHANGELOG.md first."
 
 git fetch -q --tags origin master development
 git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag already exists."
-latest=$(git tag -l 'sb2-v*' --sort=-v:refname | head -n 1)
-if [ -n "$latest" ] && [ "$(printf '%s\n' "${latest#sb2-v}" "$version" | sort -V | tail -n 1)" != "$version" ]; then
-    die "$version is not newer than the latest release ($latest)."
+latest=$(git tag -l 'sb2-v*' --sort=-v:refname | grep -v -- '-rc\.' | head -n 1 || true)
+if [ -n "$latest" ] && { [ "${latest#sb2-v}" = "$base" ] \
+    || [ "$(printf '%s\n' "${latest#sb2-v}" "$base" | sort -V | tail -n 1)" != "$base" ]; }; then
+    die "$base is not newer than the latest release ($latest)."
 fi
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/development)" ] \
     || die "development differs from origin/development; push or pull first."
 # CI only fast-forwards master, so a release must contain everything on it.
-git merge-base --is-ancestor origin/master HEAD \
-    || die "origin/master is not an ancestor of development; CI can't fast-forward it to $tag."
+if [ -z "$candidate" ]; then
+    git merge-base --is-ancestor origin/master HEAD \
+        || die "origin/master is not an ancestor of development; CI can't fast-forward it to $tag."
+fi
 
 sed -i -E "s/(superbase2-studio:\\\$\\{STUDIO_IMAGE_TAG:-)[^}]*\\}/\\1$version}/" "${compose_files[@]}"
 for f in "${compose_files[@]}"; do
@@ -53,5 +62,10 @@ fi
 git tag -a "$tag" -m "SuperBase² $version"
 git push --atomic origin development "refs/tags/$tag"
 
-echo "Pushed $tag. CI builds the Studio image, then moves master and publishes the release:"
+if [ -n "$candidate" ]; then
+    echo "Pushed $tag. CI builds :$version and publishes a pre-release; master doesn't move."
+    echo "To test it, set STUDIO_IMAGE_TAG=$version in a development deployment (or remove the override)."
+else
+    echo "Pushed $tag. CI builds the Studio image, then moves master and publishes the release:"
+fi
 echo "  gh run watch \$(gh run list --workflow build-studio-image.yml --branch $tag --limit 1 --json databaseId -q '.[0].databaseId')"
