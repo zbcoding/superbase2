@@ -103,6 +103,16 @@ jobs:
           curl --fail-with-body -X POST "$COOLIFY_WEBHOOK" \
             -H "Authorization: Bearer $COOLIFY_TOKEN"
 
+      # release-test is the maintainer's long-running test deployment: it
+      # follows every candidate and release, once its image exists.
+      - name: Fast-forward release-test to the release
+        if: success() && steps.meta.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/release-test" \
+            -f sha="$GITHUB_SHA" -F force=false
+
       # master is what installs pull, so it moves only after the image it pins
       # exists, and before the release is announced: the dashboard banner reads
       # the latest release, and a redeploy must then get it. force=false makes

@@ -11,7 +11,8 @@
 # Studio image, fast-forwards master to the tag, and publishes the GitHub
 # release with the version's CHANGELOG.md section as its notes. A release
 # candidate gets its image and a GitHub pre-release, but master, :latest and
-# the dashboard banner (which ignores pre-releases) stay as they are.
+# the dashboard banner (which ignores pre-releases) stay as they are. Both
+# move the release-test branch, which the maintainer's test deployment tracks.
 
 set -euo pipefail
 
@@ -63,8 +64,8 @@ git tag -a "$tag" -m "SuperBase² $version"
 git push --atomic origin development "refs/tags/$tag"
 
 if [ -n "$candidate" ]; then
-    echo "Pushed $tag. CI builds :$version and publishes a pre-release; master doesn't move."
-    echo "To test it, set STUDIO_IMAGE_TAG=$version in a development deployment (or remove the override)."
+    echo "Pushed $tag. CI builds :$version, publishes a pre-release and moves release-test; master doesn't move."
+    echo "Redeploy the app that tracks release-test to test it."
 else
     echo "Pushed $tag. CI builds the Studio image, then moves master and publishes the release:"
 fi

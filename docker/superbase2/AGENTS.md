@@ -22,7 +22,22 @@ Maintain docs.local/papercuts.md, a global log shared by all sessions of anythin
 
 ## Git and deploy
 - Branch `development`, rebased on `upstream/master` (supabase/supabase). Don't push: the user pushes, force-pushing after rebases.
-- The test server's Coolify app deploys `development` automatically on push. Server facts (app UUID, secrets present, projects, limits) are in `docs.local/coolify-server.md`; read that before logging in to the server.
+- Server facts (app UUID, secrets present, projects, limits) are in `docs.local/coolify-server.md`; read that before logging in to the server.
+
+## Branches and releases
+Three branches, each moving only for its own reason:
+
+| Branch | Moves when | Who runs it | Studio image |
+|---|---|---|---|
+| `development` | every commit | optionally a dev app with `STUDIO_IMAGE_TAG=development`; CI calls the `COOLIFY_WEBHOOK` app after Studio builds | `:development` |
+| `release-test` | CI, after each `sb2-v*` tag (candidate or final) has its image | the maintainer's Coolify test app, for days or weeks | the commit's pin (`:<version>-rc.N`), no override |
+| `master` | CI, after a final `sb2-v<version>` tag has its image | everyone else: Coolify apps and `install.sh` checkouts | the commit's pin (`:<version>`), no override |
+
+- Cut releases only with `docker/superbase2/release.sh <version>[-rc.N]` on `development`. It pins Studio in all three compose files, commits, tags and pushes; `.github/workflows/build-studio-image.yml` does the rest. CI moves `release-test` and `master` by fast-forward only (`force=false`), so never commit to them directly.
+- Each release needs a `## <version>` section in `docker/superbase2/CHANGELOG.md` (a candidate uses its final version's section). It becomes the GitHub release notes and what `./superbase2.sh update` prints. Say under **Upgrade notes** when a release migrates databases one way.
+- Studio, sb2-agent and the compose files must come from the same commit: the agent is built from the deployed checkout, Studio from the pin. Never test a release by overriding `STUDIO_IMAGE_TAG` on a `development` deployment; track `release-test` instead.
+- Studio reads its release version from `SB2_VERSION`, baked in by CI only for `sb2-v*` tags. With it, the `/sb2` banner compares against GitHub's latest final release (candidates count as older than their final). Without it (`:development`), the banner lists newer upstream Supabase image pins: the to-do list for the next release.
+- Updates are deliberate and backed up: `./superbase2.sh update` dumps every database before pulling; Coolify users run the banner's backup command, then Redeploy. Storage, Realtime, Auth and Logflare migrations are one-way, and project stacks follow the main stack's images.
 
 ## Verification
 - Verify per-project behaviour on a local Coolify-layout stack (`docker compose -p <name> -f docker/docker-compose.coolify.yml`), not only with `bash -n` / `node --check`. Tear it down afterwards (containers, `<name>_*` volumes, `supabase-<project>_*` volumes and networks).

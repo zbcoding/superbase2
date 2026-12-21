@@ -443,8 +443,8 @@ Coolify pulls `master` on redeploy. If you deploy from a fork, sync it with this
 
 1. On `development`, bump images or merge upstream as needed.
 2. Add a `## <version>` section to `CHANGELOG.md`. Under **Upgrade notes**, say whether the release migrates databases one way.
-3. Run `./release.sh <version>-rc.1`. CI builds Studio `:<version>-rc.1` and publishes a GitHub pre-release; `master`, `:latest` and the dashboard banner don't change. Set `STUDIO_IMAGE_TAG=<version>-rc.1` in a development deployment and test. Fix and cut `-rc.2` as needed.
-4. Run `./release.sh <version>`. It pins Studio to `:<version>` in every compose file, commits, tags `sb2-v<version>` and pushes. CI builds the Studio image, fast-forwards `master` to the tag, and publishes the GitHub release.
+3. Run `./release.sh <version>-rc.1`. CI builds Studio `:<version>-rc.1`, publishes a GitHub pre-release and fast-forwards the `release-test` branch; `master`, `:latest` and the dashboard banner don't change. Redeploy a test app that tracks `release-test` (no `STUDIO_IMAGE_TAG` override) and test, for as long as needed. Fix and cut `-rc.2` as needed.
+4. Run `./release.sh <version>`. It pins Studio to `:<version>` in every compose file, commits, tags `sb2-v<version>` and pushes. CI builds the Studio image, fast-forwards `master` and `release-test` to the tag, and publishes the GitHub release.
 
 You can also check programmatically:
 
