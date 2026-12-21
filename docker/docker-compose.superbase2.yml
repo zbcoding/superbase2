@@ -18,8 +18,9 @@
 # 4. Adds a one-shot init container that ensures the manifest file exists on first boot
 # 5. Points Kong at the per-project routes written by `superbase2.sh rebuild-kong`
 #
-# The image is built by CI on every push to master (:latest) and development
-# (:development). To build locally instead, see the commented-out build: block below.
+# The image is built by CI for every release (:<version>, pinned below) and on
+# pushes to development (:development). To build locally instead, see the
+# commented-out build: block below.
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Health check & robustness overrides for upstream services.
@@ -49,9 +50,9 @@ services:
       retries: 10
 
   studio:
-    # Pre-built image from CI: :latest tracks master, :development tracks
-    # development. install.sh sets STUDIO_IMAGE_TAG to match the checkout.
-    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-latest}
+    # Pre-built image of this release (docker/superbase2/release.sh bumps the
+    # pin). install.sh sets STUDIO_IMAGE_TAG=development on the development branch.
+    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0}
     # To build from source instead, comment out the image line above and uncomment:
     # build:
     #   context: ..
