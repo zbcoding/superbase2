@@ -17,6 +17,7 @@
 #   ./superbase2.sh client-config <name>  Print client SDK config
 #   ./superbase2.sh rebuild-kong          Regenerate Kong config and reload
 #   ./superbase2.sh verify [name]        Check container JWT secrets match manifest
+#   ./superbase2.sh update                Back up every database, then update to the latest release
 #
 
 set -euo pipefail
@@ -2675,6 +2676,134 @@ cmd_verify() {
     return 0
 }
 
+# ─── Update ──────────────────────────────────────────────────────────────────
+
+_git() { git -C "$DOCKER_DIR" "$@"; }
+
+# Release version (0.2.0) a commit belongs to, or "unreleased".
+_release_of() {
+    local tag
+    if tag=$(_git describe --tags --abbrev=0 --match 'sb2-v*' "$1" 2>/dev/null); then
+        echo "${tag#sb2-v}"
+    else
+        echo unreleased
+    fi
+}
+
+_backup_databases() {
+    local label="$1" dir="$STATE_DIR/backups" db file
+    db=$(db_container)
+    file="$dir/pre-update-$label-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+    mkdir -p "$dir"
+    echo "Backing up every database to $file ..."
+    # The dump holds every project's data and role password hashes, so only the
+    # owner may read it. supabase_admin is the only role that can dump them all.
+    if ! (umask 077 && docker exec "$db" pg_dumpall -U supabase_admin | gzip > "$file"); then
+        rm -f "$file"
+        echo "Error: the backup failed, so nothing was updated."
+        exit 1
+    fi
+    echo "Backup done ($(du -h "$file" | cut -f1))."
+}
+
+# Host-only: updates the git checkout SuperBase² was installed from to the
+# newest commit of its branch. On master that is the latest release, since
+# master only moves when one is published. Releases can migrate every
+# project's database one way (Storage, Realtime, Auth, Logflare), so the
+# databases are backed up first unless --no-backup is given.
+cmd_update() {
+    local assume_yes="" backup=1 arg branch upstream current next reply
+    for arg in "$@"; do
+        case "$arg" in
+            --yes) assume_yes=1 ;;
+            --no-backup) backup="" ;;
+            *) echo "Error: unknown option '$arg'"; usage; exit 1 ;;
+        esac
+    done
+
+    if ! _git rev-parse --git-dir &>/dev/null; then
+        echo "Error: run update on the host, in the git checkout SuperBase² was installed from."
+        echo "  On Coolify, back up the database and redeploy in Coolify instead."
+        exit 1
+    fi
+    if ! branch=$(_git symbolic-ref -q --short HEAD); then
+        echo "Error: the checkout is not on a branch. Run 'git checkout master' first."
+        exit 1
+    fi
+    if ! upstream=$(_git rev-parse -q --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); then
+        echo "Error: branch '$branch' does not track a remote branch."
+        exit 1
+    fi
+    if [ -n "$(_git status --porcelain --untracked-files=no)" ]; then
+        echo "Error: the checkout has local changes. Commit or stash them first:"
+        _git status --short --untracked-files=no
+        exit 1
+    fi
+
+    echo "Checking for updates..."
+    _git fetch -q --tags
+    current=$(_release_of HEAD)
+    if _git merge-base --is-ancestor "$upstream" HEAD; then
+        echo "Already up to date (SuperBase² $current)."
+        return 0
+    fi
+    if ! _git merge-base --is-ancestor HEAD "$upstream"; then
+        echo "Error: '$branch' has commits that aren't on $upstream, so it can't be fast-forwarded."
+        exit 1
+    fi
+    next=$(_release_of "$upstream")
+
+    echo ""
+    echo "Updating SuperBase² $current → $next ($upstream)"
+    echo ""
+    # Every CHANGELOG section newer than the running version. awk stops early,
+    # which ends git show with SIGPIPE; that's not a failure.
+    _git show "$upstream:docker/superbase2/CHANGELOG.md" 2>/dev/null \
+        | awk -v cur="$current" '/^## / { if ($2 == cur) exit; on = 1 } on' || true
+    echo ""
+    if [ -n "$backup" ]; then
+        echo "Every database is backed up to $STATE_DIR/backups/ before anything changes."
+    else
+        echo "WARNING: --no-backup: some updates change every project's database in ways that can't be rolled back."
+    fi
+    if [ -z "$assume_yes" ]; then
+        read -r -p "Continue? [y/N] " reply
+        if [[ ! $reply =~ ^[Yy]$ ]]; then
+            echo "Aborted."
+            exit 1
+        fi
+    fi
+
+    if [ -n "$backup" ]; then
+        _backup_databases "$current"
+    fi
+    _git merge -q --ff-only "$upstream"
+    # Finish with the new release's script, so a release can add update steps
+    # that older checkouts don't know about.
+    exec bash "$SCRIPT_DIR/superbase2.sh" update-apply
+}
+
+# Second half of update, run from the freshly pulled script.
+cmd_update_apply() {
+    local env_file="$DOCKER_DIR/.env" tmp
+    # install.sh used to write STUDIO_IMAGE_TAG=latest, which would override the
+    # Studio version each release pins.
+    if grep -qx 'STUDIO_IMAGE_TAG=latest' "$env_file" 2>/dev/null; then
+        tmp=$(mktemp)
+        grep -vx 'STUDIO_IMAGE_TAG=latest' "$env_file" > "$tmp" || true
+        cat "$tmp" > "$env_file"
+        rm -f "$tmp"
+        echo "Removed STUDIO_IMAGE_TAG=latest from docker/.env; Studio now follows the release."
+    fi
+    # install.sh's layout lists its compose files in .env (COMPOSE_FILE); the
+    # standalone layout passes its own command. Word splitting is intended.
+    local compose=(${SUPERBASE2_COMPOSE_CMD:-docker compose})
+    (cd "$DOCKER_DIR" && "${compose[@]}" pull --ignore-buildable && "${compose[@]}" up -d --build)
+    echo ""
+    echo "Updated to SuperBase² $(_release_of HEAD)."
+    echo "Running projects switch to the new images when the sb2-agent reconciles them, within 5 minutes."
+}
+
 # ─── Main ────────────────────────────────────────────────────────────────────
 
 usage() {
@@ -2696,6 +2825,7 @@ usage() {
     echo "  migrate-db-owner <name>  Give a pre-existing project its own database role (one-time backfill)"
     echo "  verify [name]        Check container JWT secrets match manifest"
     echo "  connect-networks      Re-attach Kong and Postgres to every project's functions network"
+    echo "  update [--yes] [--no-backup]  Back up every database, then update to the latest release"
 }
 
 # State-changing commands run one at a time (see acquire_state_lock).
@@ -2759,6 +2889,12 @@ case "${1:-}" in
         ;;
     connect-networks)
         cmd_connect_networks
+        ;;
+    update)
+        cmd_update "${@:2}"
+        ;;
+    update-apply)
+        cmd_update_apply
         ;;
     *)
         usage
