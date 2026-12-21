@@ -163,14 +163,12 @@ sh run.sh config remove superbase2 >/dev/null
 sh run.sh config add kong superbase2 >/dev/null
 ok "$(grep '^COMPOSE_FILE=' .env)"
 
-# CI publishes Studio as :latest from master and :development from
-# development; pick the one matching this checkout unless .env pins it.
-if ! grep -q '^STUDIO_IMAGE_TAG=' .env; then
-    studio_tag=latest
-    if [ "$(git -C "$DOCKER_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)" = development ]; then
-        studio_tag=development
-    fi
-    printf '\n# SuperBase² Studio image tag (ghcr.io/zbcoding/superbase2-studio)\nSTUDIO_IMAGE_TAG=%s\n' "$studio_tag" >> .env
+# The compose files pin the Studio image of this release. The development
+# branch is ahead of every release, so it runs the :development image CI
+# builds from it instead.
+if ! grep -q '^STUDIO_IMAGE_TAG=' .env \
+    && [ "$(git -C "$DOCKER_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)" = development ]; then
+    printf '\n# SuperBase² Studio image tag (ghcr.io/zbcoding/superbase2-studio)\nSTUDIO_IMAGE_TAG=development\n' >> .env
 fi
 
 # ─── Pull images ─────────────────────────────────────────────────────────────
@@ -248,7 +246,6 @@ echo "    ./superbase2.sh list             List projects"
 echo "    ./superbase2.sh status           Show container status"
 echo "    ./superbase2.sh client-config <name>"
 echo ""
-echo -e "  ${BOLD}Upgrade Supabase:${NC}"
-echo "    git pull"
-echo "    cd $DOCKER_DIR && docker compose pull --ignore-buildable && docker compose up -d --build"
+echo -e "  ${BOLD}Update SuperBase²:${NC}"
+echo "    ./superbase2.sh update"
 echo ""

@@ -78,6 +78,11 @@ RUN mkdir -p /srv/apps/studio && \
 # Copy only compiled code and dependencies
 FROM base AS production
 COPY --from=build /srv ./
+# sb2: release version (e.g. 0.2.0) that the /sb2 update banner compares with
+# the latest GitHub release. CI sets it only for release tags; empty marks a
+# development build.
+ARG SB2_VERSION
+ENV SB2_VERSION=${SB2_VERSION}
 # The server reads PORT (the `start` script defaults it to 8082); pin it to
 # the port the healthcheck and compose files expect.
 ENV PORT=3000

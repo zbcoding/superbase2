@@ -2,7 +2,10 @@ name: Build & Push Studio Image
 
 on:
   push:
-    branches: [master, development]
+    branches: [development]
+    # A sb2-v* tag is a release, created by docker/superbase2/release.sh.
+    # GitHub skips path filters for tag pushes, so every release builds.
+    tags: ['sb2-v*']
     paths:
       - 'packages/pg-meta/**'
       - 'apps/studio/**'
@@ -17,7 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  # write: releases create a GitHub release and fast-forward master.
+  contents: write
   packages: write
 
 env:
@@ -31,6 +35,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # A release publishes :<version> (what the compose files pin) and :latest
+      # (for installs from before releases that still set STUDIO_IMAGE_TAG=latest).
+      # Any other ref gets a moving tag named after the branch, so a development
+      # build can never overwrite an image that installs are running.
+      - name: Resolve version and image tags
+        id: meta
+        run: |
+          image="${IMAGE_REGISTRY}/${IMAGE_NAME}"
+          if [[ "$GITHUB_REF" == refs/tags/sb2-v* ]]; then
+            version="${GITHUB_REF_NAME#sb2-v}"
+            pin='superbase2-studio:${STUDIO_IMAGE_TAG:-'"$version"'}'
+            for f in docker/docker-compose.coolify.yml docker/docker-compose.superbase2.yml docker/superbase2/docker-compose.standalone.yml; do
+              grep -qF "$pin" "$f" || { echo "::error file=$f::Studio is not pinned to $version. Cut releases with docker/superbase2/release.sh."; exit 1; }
+            done
+            grep -qx "## $version" docker/superbase2/CHANGELOG.md || { echo "::error::docker/superbase2/CHANGELOG.md has no '## $version' section."; exit 1; }
+            tags="$image:$version"$'\n'"$image:latest"
+          else
+            version=""
+            tags="$image:$GITHUB_REF_NAME"
+          fi
+          tags+=$'\n'"$image:$GITHUB_SHA"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          { echo 'tags<<EOF'; echo "$tags"; echo EOF; } >> "$GITHUB_OUTPUT"
 
       - uses: docker/login-action@v3
         with:
@@ -46,17 +74,16 @@ jobs:
           file: apps/studio/Dockerfile
           target: production
           push: true
-          # master owns :latest (what production pulls); every other branch
-          # gets a moving tag named after itself, so a development build can
-          # never overwrite the image production is running.
-          tags: |
-            ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.ref_name == 'master' && 'latest' || github.ref_name }}
-            ${{ env.IMAGE_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          build-args: |
+            SB2_VERSION=${{ steps.meta.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The webhook belongs to the maintainer's development test app; releases
+      # reach installs only when their owners redeploy or run update.
       - name: Trigger Coolify redeploy
-        if: success() && env.COOLIFY_WEBHOOK != ''
+        if: success() && github.ref == 'refs/heads/development' && env.COOLIFY_WEBHOOK != ''
         env:
           COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
@@ -64,18 +91,39 @@ jobs:
           curl --fail-with-body -X POST "$COOLIFY_WEBHOOK" \
             -H "Authorization: Bearer $COOLIFY_TOKEN"
 
-      - name: Print pushed image timestamp
-        if: success()
+      # master is what installs pull, so it moves only after the image it pins
+      # exists, and before the release is announced: the dashboard banner reads
+      # the latest release, and a redeploy must then get it. force=false makes
+      # this a fast-forward; anything else fails the run.
+      - name: Fast-forward master to the release
+        if: success() && steps.meta.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          IMAGE_SHA="${IMAGE_REGISTRY}/${IMAGE_NAME}:${{ github.sha }}"
-          IMAGE_LATEST="${IMAGE_REGISTRY}/${IMAGE_NAME}:${{ github.ref_name == 'master' && 'latest' || github.ref_name }}"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/master" \
+            -f sha="$GITHUB_SHA" -F force=false
+
+      - name: Publish GitHub release
+        if: success() && steps.meta.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          awk -v want="## $VERSION" '$0 == want {on=1; next} /^## / && on {exit} on' \
+            docker/superbase2/CHANGELOG.md > release-notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "SuperBase² $VERSION" --notes-file release-notes.md
+
+      - name: Print pushed image
+        if: success()
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE_SHA="${IMAGE_REGISTRY}/${IMAGE_NAME}:${GITHUB_SHA}"
           docker pull "$IMAGE_SHA" >/dev/null
-          CREATED=$(docker inspect "$IMAGE_SHA" --format '{{.Created}}')
-          DIGEST=$(docker inspect "$IMAGE_SHA" --format '{{index .RepoDigests 0}}')
           echo "================================================================"
-          echo "Studio image built at: $CREATED"
-          echo "Digest: $DIGEST"
+          echo "Studio image built at: $(docker inspect "$IMAGE_SHA" --format '{{.Created}}')"
+          echo "Digest: $(docker inspect "$IMAGE_SHA" --format '{{index .RepoDigests 0}}')"
           echo "Tags:"
-          echo "  $IMAGE_LATEST"
-          echo "  $IMAGE_SHA"
+          echo "$TAGS" | sed 's/^/  /'
           echo "================================================================"
