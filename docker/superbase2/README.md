@@ -43,29 +43,8 @@ SuperBase² is designed so that updating Supabase is painless:
 
 - **Few modifications to existing Supabase files.** Almost all of SuperBase² is new files: new directories, new API routes, new compose files. The handful of upstream files it edits in place are listed in [`SB2_MODIFIED_FILES.md`](../../SB2_MODIFIED_FILES.md).
 - **`git pull` just works.** Because no upstream files are touched, pulling new Supabase releases won't cause merge conflicts.
-- **Stock Docker images for all services.** Per-project services (GoTrue, PostgREST, Realtime, Storage, Edge Functions, postgres-meta) use the exact same official Supabase Docker images — no forks, no custom builds. When Supabase releases a new version, pull and restart. The Studio is the one exception: the SuperBase² API routes live inside it, so CI builds it from this fork and publishes `ghcr.io/zbcoding/superbase2-studio` (`:latest` from master, `:development` from development).
-- **Upgrade detection built in.** The `/sb2` dashboard checks Docker Hub for newer image tags and shows a banner when updates are available, along with the exact commands to run.
-
-```
-# Upgrading (VPS / bare metal). install.sh wrote COMPOSE_FILE to docker/.env,
-# so plain `docker compose` picks up the Kong and SuperBase² overlays.
-# --ignore-buildable skips sb2-agent (built locally); --build rebuilds it
-# from the pulled superbase2/ sources.
-git pull
-cd docker
-docker compose pull --ignore-buildable
-docker compose up -d --build
-
-# One-time, for checkouts from before docker/superbase2/projects.json became
-# untracked runtime state: if `git pull` refuses with "Your local changes ...
-# would be overwritten", set your manifest aside, pull, and put it back:
-cd docker/superbase2
-mv projects.json projects.json.keep && git checkout -- projects.json
-git pull && mv projects.json.keep projects.json
-
-# Upgrading (Coolify): merge upstream, then re-generate the Coolify compose file.
-# See the Coolify section below for details.
-```
+- **Stock Docker images for all services.** Per-project services (GoTrue, PostgREST, Realtime, Storage, Edge Functions, postgres-meta) use the exact same official Supabase Docker images — no forks, no custom builds. When Supabase releases a new version, pull and restart. The Studio is the one exception: the SuperBase² API routes live inside it, so CI builds it from this fork and publishes `ghcr.io/zbcoding/superbase2-studio` (`:<version>` for each release, `:development` from development).
+- **Tested releases.** Each SuperBase² release pins the Studio image and every Supabase image it was tested with. `master` only moves when a release is published, and the `/sb2` dashboard shows when a newer one is available. See [Updating](#updating).
 
 ## Architecture
 
@@ -132,9 +111,9 @@ Or non-interactively:
 
 Coolify expects a single compose file — it does not support the multi-file `-f … -f …` syntax. A pre-merged `docker-compose.coolify.yml` is provided for this.
 
-1. Fork this repo on GitHub, push your SuperBase² changes, and merge to your master branch.
-2. In Coolify: **New Resource → Docker Compose**
-3. Git source: your fork, master branch
+1. In Coolify: **New Resource → Docker Compose**
+2. Git source: `https://github.com/zbcoding/superbase2`, branch `master`. `master` only moves when a release is published. To run your own changes, use your fork instead.
+3. Turn off **Auto Deploy** if your Coolify offers it, so an update only happens when you redeploy, after a backup (see [Updating](#updating)).
 4. Base directory: `/docker`
 5. Docker Compose Location: `/docker/docker-compose.coolify.yml`
 6. Generate environment variables and paste them into Coolify's **Environment Variables** panel:
@@ -176,7 +155,7 @@ Coolify expects a single compose file — it does not support the multi-file `-f
 
 10. Deploy — Coolify pulls the pre-built Studio image from ghcr.io (fast, no build step).
 
-11. (Optional) **Redeploy from CI.** `.github/workflows/build-studio-image.yml` builds the Studio image on pushes to `master` (`:latest`) and `development` (`:development`) that touch Studio, then calls the Coolify deploy webhook. Add GitHub secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and `COOLIFY_TOKEN` (a Coolify API token with deploy access). With auto-deploy on, a push deploys twice: Coolify deploys the compose and agent right away with the previous Studio image, then the webhook redeploys once CI has pushed the new one.
+11. (Maintainers, optional) **Redeploy a development test app from CI.** `.github/workflows/build-studio-image.yml` builds the Studio image on pushes to `development` (`:development`) that touch Studio, then calls the Coolify deploy webhook. Set `STUDIO_IMAGE_TAG=development` in that app. Add GitHub secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and `COOLIFY_TOKEN` (a Coolify API token with deploy access). With auto-deploy on, a push deploys twice: Coolify deploys the compose and agent right away with the previous Studio image, then the webhook redeploys once CI has pushed the new one.
 
 ### What happens on first boot
 
@@ -421,15 +400,50 @@ a credential that authenticates but owns nothing.
 
 ---
 
-## Checking for updates
+## Updating
 
-The `/sb2` dashboard compares the images the main stack is running (read by `sb2-agent` from Docker) with the versions upstream Supabase pins in its self-hosting compose files (`docker/docker-compose*.yml` on `supabase/supabase` master). Upstream's pins are versions tested together; only same-major-version bumps are offered, so it never suggests e.g. a Postgres major upgrade. When updates are available, it shows an amber banner with the outdated services.
+SuperBase² updates in releases (`sb2-v0.1.0`, `sb2-v0.2.0`, …). Each release pins the Studio image and every Supabase image it was tested with, and its notes are the matching section of [`CHANGELOG.md`](./CHANGELOG.md). `master` only moves when a release is published, so pushes to this repo never reach your install until you update.
 
-Off Coolify, the banner shows shell commands built from `SUPERBASE2_COMPOSE_CMD`. On Coolify the versions are pinned in `docker-compose.coolify.yml`, so redeploying alone re-pulls the same images: the banner tells you to update the tags there, push and redeploy. Running projects switch to the new images automatically — the agent's `reconcile` recreates them once the main stack is up.
+The `/sb2` dashboard compares the running version with the [latest release](https://github.com/zbcoding/superbase2/releases/latest) and shows a banner with the release notes and the steps for your install.
 
-Either way, the banner recommends backing up the database first. Storage, Realtime, Auth and Logflare run their database migrations when the new version starts, some of those migrations are one-way (see upstream's `docker/CHANGELOG.md`), and because project stacks follow the main stack's images, every project database is migrated in the same update.
+Back up before every update. Storage, Realtime, Auth and Logflare migrate their database schemas when a new version starts, some of those migrations are one-way, and project stacks follow the main stack's images, so one update migrates every project database. Files in Storage aren't in the database backup.
 
-That branch is keyed on `COOLIFY_RESOURCE_UUID`, which Coolify injects into every container it manages (alongside `COOLIFY_CONTAINER_NAME`, `COOLIFY_FQDN`, `COOLIFY_URL`, `COOLIFY_BRANCH`). Nothing sets it in the standalone install. If Coolify ever renames that variable, the upgrade banner falls back to shell commands — wrong advice, but not a broken deployment. Set it manually to force the Coolify wording on a non-Coolify host.
+**Installed with `install.sh`:**
+
+```bash
+cd docker/superbase2
+./superbase2.sh update
+```
+
+It fetches the latest release, prints the changelog since your version, and asks before it changes anything. Then it dumps every database to `docker/superbase2/backups/pre-update-<version>-<time>.sql.gz` (readable only by you), fast-forwards the checkout, pulls the images and restarts the stack. The sb2-agent then recreates running projects on the new images within 5 minutes. `--yes` skips the question; `--no-backup` skips the backup. The standalone layout passes its compose command: `SUPERBASE2_COMPOSE_CMD="docker compose -f superbase2/docker-compose.standalone.yml" ./superbase2.sh update`.
+
+Installs from before `0.1.0` don't have the `update` command, and `master`'s history was rewritten for `0.1.0`, so `git pull` can't merge it. Switch over once by hand. `git reset --hard` discards changes to tracked files, and older checkouts track `projects.json`, so copy it aside first:
+
+```bash
+cd docker/superbase2
+docker exec supabase-db pg_dumpall -U supabase_admin | gzip > ~/sb2-backup-$(date +%F).sql.gz
+cp projects.json projects.json.keep
+git fetch origin && git reset --hard origin/master
+mv projects.json.keep projects.json
+./superbase2.sh update-apply   # what update runs after the pull: drops STUDIO_IMAGE_TAG=latest, pulls, restarts
+```
+
+**On Coolify:** back up from the server, then click **Redeploy**. The banner shows the backup command for your install:
+
+```bash
+docker exec $(docker ps -q -f label=com.docker.compose.project=<coolify-app-uuid> -f label=com.docker.compose.service=db) \
+  pg_dumpall -U supabase_admin | gzip > sb2-backup-$(date +%F).sql.gz
+```
+
+Coolify pulls `master` on redeploy. If you deploy from a fork, sync it with this repo's `master` first. The banner tells Coolify installs apart by `COOLIFY_RESOURCE_UUID`, which Coolify injects into every container it manages.
+
+**Development builds** (Studio image `:development`, no release version) show a different banner: the Supabase images upstream pins (`docker/docker-compose*.yml` on `supabase/supabase` master) that are newer than the running ones, same major version only. That's the maintainer's list for the next release.
+
+### Cutting a release (maintainers)
+
+1. On `development`, bump images or merge upstream as needed, and test.
+2. Add a `## <version>` section to `CHANGELOG.md`. Under **Upgrade notes**, say whether the release migrates databases one way.
+3. Run `./release.sh <version>`. It pins Studio to `:<version>` in every compose file, commits, tags `sb2-v<version>` and pushes. CI builds the Studio image, fast-forwards `master` to the tag, and publishes the GitHub release.
 
 You can also check programmatically:
 
