@@ -152,7 +152,10 @@ async function checkRelease(current: string) {
   } catch (err) {
     return errorResponse(err, 'Could not fetch the latest SuperBase² release', 502)
   }
-  const updateAvailable = compareVersions(latest.version, current) > 0
+  // compareVersions ignores suffixes, but a release candidate (0.2.0-rc.1) is
+  // older than its final release (0.2.0).
+  const order = compareVersions(latest.version, current)
+  const updateAvailable = order > 0 || (order === 0 && /-rc\.\d+$/.test(current))
 
   // Coolify generates the compose file on every deploy and always injects
   // COOLIFY_RESOURCE_UUID; it deploys with that UUID as the compose project,
