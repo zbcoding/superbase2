@@ -18,9 +18,9 @@
 # Full reference: docker/.env.example
 #
 # ── Changes vs upstream docker-compose.yml ──
-# • studio: uses the pre-built ghcr.io image of this SuperBase² release
-#   (docker/superbase2/release.sh bumps the pin). STUDIO_IMAGE_TAG overrides it,
-#   e.g. `development` for the image CI builds from the development branch.
+# • studio: uses a pre-built ghcr.io image. On development it's :development,
+#   which CI builds from that branch; docker/superbase2/release.sh pins the
+#   release version in each tagged commit (what master and release-test run).
 # • studio: adds SUPERBASE2_* env vars and manifest volume mount
 # • superbase2-init: one-shot container that bootstraps projects.json
 #
@@ -34,7 +34,7 @@ services:
   # ────────────────────────────────────────────────────────────────────────────
   studio:
     container_name: supabase-studio
-    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0-rc.2}
+    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-development}
     pull_policy: always
     restart: unless-stopped
     expose:

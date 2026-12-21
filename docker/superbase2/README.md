@@ -97,7 +97,7 @@ The install script handles everything interactively:
 2. Generates all secrets
 3. Asks for your domain (or defaults to localhost)
 4. Layers upstream's Kong override and the SuperBase² overlay (`sh run.sh config add kong superbase2`, which writes `COMPOSE_FILE` to `docker/.env`)
-5. Pulls the prebuilt SuperBase² Studio image (`:development` on the development branch, `:latest` otherwise; override with `STUDIO_IMAGE_TAG` in `docker/.env`) and all other images
+5. Pulls the prebuilt SuperBase² Studio image (the release version on `master`, `:development` on the development branch) and all other images
 6. Starts the shared infrastructure
 7. Optionally creates your first project
 
@@ -155,7 +155,7 @@ Coolify expects a single compose file — it does not support the multi-file `-f
 
 10. Deploy — Coolify pulls the pre-built Studio image from ghcr.io (fast, no build step).
 
-11. (Maintainers, optional) **Redeploy a development test app from CI.** `.github/workflows/build-studio-image.yml` builds the Studio image on pushes to `development` (`:development`) that touch Studio, then calls the Coolify deploy webhook. Set `STUDIO_IMAGE_TAG=development` in that app. Add GitHub secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and `COOLIFY_TOKEN` (a Coolify API token with deploy access). With auto-deploy on, a push deploys twice: Coolify deploys the compose and agent right away with the previous Studio image, then the webhook redeploys once CI has pushed the new one.
+11. (Maintainers, optional) **Redeploy a development test app from CI.** `.github/workflows/build-studio-image.yml` builds the Studio image on pushes to `development` (`:development`) that touch Studio, then calls the Coolify deploy webhook. The `development` branch runs `:development` by default, so the app needs no `STUDIO_IMAGE_TAG`. Add GitHub secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and `COOLIFY_TOKEN` (a Coolify API token with deploy access). With auto-deploy on, a push deploys twice: Coolify deploys the compose and agent right away with the previous Studio image, then the webhook redeploys once CI has pushed the new one.
 
 ### What happens on first boot
 
@@ -443,8 +443,8 @@ Coolify pulls `master` on redeploy. If you deploy from a fork, sync it with this
 
 1. On `development`, bump images or merge upstream as needed.
 2. Add a `## <version>` section to `CHANGELOG.md`. Under **Upgrade notes**, say whether the release migrates databases one way.
-3. Run `./release.sh <version>-rc.1`. CI builds Studio `:<version>-rc.1`, publishes a GitHub pre-release and fast-forwards the `release-test` branch; `master`, `:latest` and the dashboard banner don't change. Redeploy a test app that tracks `release-test` (no `STUDIO_IMAGE_TAG` override) and test, for as long as needed. Fix and cut `-rc.2` as needed.
-4. Run `./release.sh <version>`. It pins Studio to `:<version>` in every compose file, commits, tags `sb2-v<version>` and pushes. CI builds the Studio image, fast-forwards `master` and `release-test` to the tag, and publishes the GitHub release.
+3. Run `./release.sh <version>-rc.1`. CI builds Studio `:<version>-rc.1`, publishes a GitHub pre-release and fast-forwards the `release-test` branch; `master`, `:latest` and the dashboard banner don't change. Switch the test app to the `release-test` branch, redeploy and test, for as long as needed; switch it back to `development` afterwards. Fix and cut `-rc.2` as needed.
+4. Run `./release.sh <version>`. It pins Studio to `:<version>` in every compose file, commits and tags `sb2-v<version>`, commits `development` back to `:development`, and pushes. CI builds the Studio image, fast-forwards `master` and `release-test` to the tag, and publishes the GitHub release.
 
 You can also check programmatically:
 

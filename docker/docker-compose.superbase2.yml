@@ -50,9 +50,9 @@ services:
       retries: 10
 
   studio:
-    # Pre-built image of this release (docker/superbase2/release.sh bumps the
-    # pin). install.sh sets STUDIO_IMAGE_TAG=development on the development branch.
-    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0-rc.2}
+    # :development on the development branch; docker/superbase2/release.sh
+    # pins the release version in each tagged commit.
+    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-development}
     # To build from source instead, comment out the image line above and uncomment:
     # build:
     #   context: ..

@@ -53,14 +53,21 @@ if [ -z "$candidate" ]; then
         || die "origin/master is not an ancestor of development; CI can't fast-forward it to $tag."
 fi
 
-sed -i -E "s/(superbase2-studio:\\\$\\{STUDIO_IMAGE_TAG:-)[^}]*\\}/\\1$version}/" "${compose_files[@]}"
-for f in "${compose_files[@]}"; do
-    grep -qF "superbase2-studio:\${STUDIO_IMAGE_TAG:-$version}" "$f" || die "could not pin Studio in $f."
-done
-if ! git diff --quiet -- "${compose_files[@]}"; then
-    git commit -q -m "chore(sb2): release $version" -- "${compose_files[@]}"
-fi
+pin_studio() {
+    sed -i -E "s/(superbase2-studio:\\\$\\{STUDIO_IMAGE_TAG:-)[^}]*\\}/\\1$1}/" "${compose_files[@]}"
+    for f in "${compose_files[@]}"; do
+        grep -qF "superbase2-studio:\${STUDIO_IMAGE_TAG:-$1}" "$f" || die "could not pin Studio to $1 in $f."
+    done
+}
+
+pin_studio "$version"
+git commit -q -m "chore(sb2): release $version" -- "${compose_files[@]}"
 git tag -a "$tag" -m "SuperBase² $version"
+# Only the tagged commit pins the release. development goes straight back to
+# the image CI builds from it, so a deployment tracking development runs its
+# latest Studio with no STUDIO_IMAGE_TAG override.
+pin_studio development
+git commit -q -m "chore(sb2): back to :development images after $version" -- "${compose_files[@]}"
 git push --atomic origin development "refs/tags/$tag"
 
 if [ -n "$candidate" ]; then
