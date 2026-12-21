@@ -3,16 +3,21 @@ import { createFileRoute } from '@tanstack/react-router'
 import { AgentUnavailableError, getMainStackImages } from '@/lib/superbase2/agent-client'
 import { isSuperBase2Enabled } from '@/lib/superbase2/projects'
 import { createSb2Handlers } from '@/lib/superbase2/route'
+
 /**
- * SuperBase² upgrade check endpoint.
+ * SuperBase² update check endpoint.
  *
- * GET  /api/superbase2/upgrade — check for upstream Supabase updates
+ * GET  /api/superbase2/upgrade
  *
- * Compares the images the main stack is running (read from Docker by the
- * sb2-agent) with the versions upstream pins in its self-hosting compose
- * files. Upstream's pins are versions Supabase tested together; the newest
- * tag on Docker Hub is not, and can be a major version the stack can't
- * run (e.g. a Postgres major upgrade).
+ * A release build (CI bakes SB2_VERSION into the Studio image) compares its
+ * version with the latest SuperBase² release on GitHub. Each release pins the
+ * Studio and Supabase images it was tested with, so installs only ever move
+ * between tested releases.
+ *
+ * A development build has no version. It compares the images the main stack
+ * runs (read from Docker by the sb2-agent) with the versions upstream pins in
+ * its self-hosting compose files, so the maintainer knows what the next
+ * release should bump.
  */
 
 interface ImageStatus {
@@ -22,10 +27,23 @@ interface ImageStatus {
   updateAvailable: boolean
 }
 
+interface LatestRelease {
+  version: string
+  url: string
+}
+
+const LATEST_RELEASE_URL = 'https://api.github.com/repos/zbcoding/superbase2/releases/latest'
+// Unauthenticated GitHub API calls are limited to 60 an hour per IP, and the
+// dashboard checks on every load.
+const RELEASE_CACHE_MS = 60 * 60 * 1000
+
 const UPSTREAM_COMPOSE_BASE = 'https://raw.githubusercontent.com/supabase/supabase/master/docker'
 
-const BACKUP_NOTE =
-  "Backing up the database before updating is recommended. Some updates change every project's database in ways that can't be rolled back."
+// Storage, Realtime, Auth and Logflare migrate their schemas on start, and
+// project stacks follow the main stack's images, so an update migrates every
+// project database with no way back.
+const IRREVERSIBLE_NOTE =
+  "Some updates change every project's database in ways that can't be rolled back."
 
 // Every upstream compose file that pins an image the SuperBase² stacks run.
 // pg15/pg17 both pin supabase/postgres; the one matching the running major wins.
@@ -36,6 +54,28 @@ const UPSTREAM_COMPOSE_FILES = [
   'docker-compose.pg15.yml',
   'docker-compose.pg17.yml',
 ]
+
+let releaseCache: { at: number; release: LatestRelease } | null = null
+
+async function fetchLatestRelease(): Promise<LatestRelease> {
+  if (releaseCache && Date.now() - releaseCache.at < RELEASE_CACHE_MS) return releaseCache.release
+  const res = await fetch(LATEST_RELEASE_URL, {
+    headers: { Accept: 'application/vnd.github+json' },
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!res.ok) throw new Error(`Fetching the latest SuperBase² release failed: HTTP ${res.status}`)
+  const body: { tag_name?: unknown; html_url?: unknown } = await res.json()
+  if (
+    typeof body.tag_name !== 'string' ||
+    !body.tag_name.startsWith('sb2-v') ||
+    typeof body.html_url !== 'string'
+  ) {
+    throw new Error('The latest SuperBase² release has no sb2-v<version> tag')
+  }
+  const release = { version: body.tag_name.slice('sb2-v'.length), url: body.html_url }
+  releaseCache = { at: Date.now(), release }
+  return release
+}
 
 function splitImage(image: string): { repo: string; tag: string | null } {
   const withoutDigest = image.split('@')[0]
@@ -100,20 +140,54 @@ function upstreamPinFor(current: string, candidates: string[]): string | null {
   return sameMajor.sort((a, b) => compareVersions(b, a))[0]
 }
 
-async function handleGet() {
-  if (!isSuperBase2Enabled()) {
-    return Response.json({ error: { message: 'SuperBase² is not enabled' } }, { status: 404 })
+function errorResponse(err: unknown, fallback: string, status: number) {
+  const message = err instanceof Error ? err.message : fallback
+  return Response.json({ error: { message } }, { status })
+}
+
+async function checkRelease(current: string) {
+  let latest: LatestRelease
+  try {
+    latest = await fetchLatestRelease()
+  } catch (err) {
+    return errorResponse(err, 'Could not fetch the latest SuperBase² release', 502)
   }
+  const updateAvailable = compareVersions(latest.version, current) > 0
 
-  // The standalone overlay layers its compose files via COMPOSE_FILE in .env.
+  // Coolify generates the compose file on every deploy and always injects
+  // COOLIFY_RESOURCE_UUID; it deploys with that UUID as the compose project,
+  // which is how the backup command finds this install's db container.
+  const coolifyUuid = process.env.COOLIFY_RESOURCE_UUID
+  // Layouts other than install.sh's (the standalone file) start the stack
+  // with their own compose command, which update must reuse.
   const composeCmd = process.env.SUPERBASE2_COMPOSE_CMD || 'docker compose'
+  const updateCmd =
+    composeCmd === 'docker compose'
+      ? './superbase2.sh update'
+      : `SUPERBASE2_COMPOSE_CMD="${composeCmd}" ./superbase2.sh update`
 
-  // Coolify generates the compose file on every deploy and stores it outside the
-  // container, so the git-pull + `docker compose up` steps are wrong there: the
-  // path in SUPERBASE2_COMPOSE_CMD isn't reachable, and a manual `up -d` would be
-  // undone by the next redeploy. Coolify always injects COOLIFY_RESOURCE_UUID.
-  const isCoolifyDeployment = Boolean(process.env.COOLIFY_RESOURCE_UUID)
+  return Response.json({
+    kind: 'release',
+    current,
+    latest: latest.version,
+    releaseUrl: latest.url,
+    updateAvailable,
+    note: !updateAvailable
+      ? null
+      : coolifyUuid
+        ? `${IRREVERSIBLE_NOTE} Back up the database from the server with the command below, then redeploy in Coolify. Running projects switch to the new version once the stack is up.`
+        : `${IRREVERSIBLE_NOTE} Run the update from your SuperBase² checkout. It backs up every database first, then updates the stack and running projects.`,
+    instructions: !updateAvailable
+      ? null
+      : coolifyUuid
+        ? [
+            `docker exec $(docker ps -q -f label=com.docker.compose.project=${coolifyUuid} -f label=com.docker.compose.service=db) pg_dumpall -U supabase_admin | gzip > sb2-backup-$(date +%F).sql.gz`,
+          ]
+        : ['cd docker/superbase2', updateCmd],
+  })
+}
 
+async function checkImages() {
   let currentImages: Record<string, string>
   try {
     currentImages = await getMainStackImages()
@@ -127,14 +201,7 @@ async function handleGet() {
   try {
     pins = await fetchUpstreamPins()
   } catch (err) {
-    return Response.json(
-      {
-        error: {
-          message: err instanceof Error ? err.message : 'Could not fetch upstream versions',
-        },
-      },
-      { status: 502 }
-    )
+    return errorResponse(err, 'Could not fetch upstream versions', 502)
   }
 
   const results: ImageStatus[] = []
@@ -153,27 +220,19 @@ async function handleGet() {
     })
   }
 
-  const hasUpdates = results.some((r) => r.updateAvailable)
-
   return Response.json({
-    hasUpdates,
+    kind: 'images',
+    hasUpdates: results.some((r) => r.updateAvailable),
     services: results.sort((a, b) => a.service.localeCompare(b.service)),
-    upgradeInstructions:
-      hasUpdates && !isCoolifyDeployment
-        ? ['git pull', `${composeCmd} pull --ignore-buildable`, `${composeCmd} up -d --build`]
-        : null,
-    // Rendered as prose, not as a copyable command block — on Coolify the upgrade
-    // is a button in its UI, so there is nothing to paste into a shell. The tags
-    // are pinned in docker-compose.coolify.yml, so redeploying alone re-pulls the
-    // same versions. Both paths warn about backups: Storage, Realtime, Auth and
-    // Logflare run one-way migrations on start, and project stacks follow the
-    // main stack's images, so every project database is migrated too.
-    upgradeNote: hasUpdates
-      ? isCoolifyDeployment
-        ? `${BACKUP_NOTE} Then update the image tags in docker/docker-compose.coolify.yml to these versions, push, and redeploy in Coolify. Running projects switch to the new images once the stack is up.`
-        : BACKUP_NOTE
-      : null,
   })
+}
+
+async function handleGet() {
+  if (!isSuperBase2Enabled()) {
+    return Response.json({ error: { message: 'SuperBase² is not enabled' } }, { status: 404 })
+  }
+  const version = process.env.SB2_VERSION
+  return version ? checkRelease(version) : checkImages()
 }
 
 export const Route = createFileRoute('/api/superbase2/upgrade')({
