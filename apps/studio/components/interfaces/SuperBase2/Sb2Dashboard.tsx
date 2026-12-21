@@ -47,17 +47,27 @@ interface ProjectKeys {
   restart_pending?: boolean
 }
 
-interface UpgradeInfo {
-  hasUpdates: boolean
-  services: {
-    service: string
-    current: string
-    latest: string | null
-    updateAvailable: boolean
-  }[]
-  upgradeInstructions: string[] | null
-  upgradeNote: string | null
-}
+/** /api/superbase2/upgrade: release builds check releases, development builds check images. */
+type UpgradeInfo =
+  | {
+      kind: 'release'
+      current: string
+      latest: string
+      releaseUrl: string
+      updateAvailable: boolean
+      note: string | null
+      instructions: string[] | null
+    }
+  | {
+      kind: 'images'
+      hasUpdates: boolean
+      services: {
+        service: string
+        current: string
+        latest: string | null
+        updateAvailable: boolean
+      }[]
+    }
 
 const PAGE_SIZE = 24
 
@@ -173,7 +183,7 @@ export function Sb2Dashboard() {
   const pagedProjects = filteredProjects.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
   const updatableServices = useMemo(
-    () => upgrade?.services.filter((s) => s.updateAvailable) ?? [],
+    () => (upgrade?.kind === 'images' ? upgrade.services.filter((s) => s.updateAvailable) : []),
     [upgrade]
   )
 
@@ -530,16 +540,58 @@ export function Sb2Dashboard() {
 
         <main style={styles.main} role="main">
           {/* Upgrade banner */}
-          {upgrade?.hasUpdates && (
+          {upgrade?.kind === 'release' && upgrade.updateAvailable && (
             <div style={styles.upgradeBanner} role="alert">
               <div style={styles.upgradeBannerInner}>
                 <span style={styles.upgradeIcon} aria-hidden="true">
                   ↑
                 </span>
                 <div style={{ flex: 1 }}>
-                  <strong>Updates available</strong>
+                  <strong>SuperBase² {upgrade.latest} is available</strong>
                   <span style={styles.upgradeCount}>
-                    {` — ${updatableServices.length} service${updatableServices.length > 1 ? 's' : ''}`}
+                    {` You're running ${upgrade.current}. `}
+                    <a
+                      href={upgrade.releaseUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: SB2_ACCENT }}
+                    >
+                      Release notes
+                    </a>
+                  </span>
+                  {upgrade.note && (
+                    <p style={{ fontSize: 12, color: SB2_MUTED, margin: '8px 0 0' }}>
+                      {upgrade.note}
+                    </p>
+                  )}
+                  {upgrade.instructions && (
+                    <div style={{ position: 'relative' as const }}>
+                      <pre style={styles.upgradeCode}>{upgrade.instructions.join('\n')}</pre>
+                      <button
+                        tabIndex={0}
+                        onClick={() => handleCopy(upgrade.instructions!.join('\n'), 'upgrade')}
+                        style={styles.copyBtn}
+                        aria-label="Copy commands"
+                        title="Copy commands"
+                      >
+                        {copied === 'upgrade' ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          {upgrade?.kind === 'images' && upgrade.hasUpdates && (
+            <div style={styles.upgradeBanner} role="status">
+              <div style={styles.upgradeBannerInner}>
+                <span style={styles.upgradeIcon} aria-hidden="true">
+                  ↑
+                </span>
+                <div style={{ flex: 1 }}>
+                  <strong>Newer Supabase images</strong>
+                  <span style={styles.upgradeCount}>
+                    {` for ${updatableServices.length} service${updatableServices.length > 1 ? 's' : ''}`}
                   </span>
                   <div style={styles.upgradeServices}>
                     {updatableServices.map((s) => (
@@ -548,27 +600,10 @@ export function Sb2Dashboard() {
                       </span>
                     ))}
                   </div>
-                  {upgrade.upgradeNote && (
-                    <p style={{ fontSize: 12, color: SB2_MUTED, margin: '8px 0 0' }}>
-                      {upgrade.upgradeNote}
-                    </p>
-                  )}
-                  {upgrade.upgradeInstructions && (
-                    <div style={{ position: 'relative' as const }}>
-                      <pre style={styles.upgradeCode}>{upgrade.upgradeInstructions.join('\n')}</pre>
-                      <button
-                        tabIndex={0}
-                        onClick={() =>
-                          handleCopy(upgrade.upgradeInstructions!.join('\n'), 'upgrade')
-                        }
-                        style={styles.copyBtn}
-                        aria-label="Copy upgrade commands"
-                        title="Copy commands"
-                      >
-                        {copied === 'upgrade' ? 'Copied' : 'Copy'}
-                      </button>
-                    </div>
-                  )}
+                  <p style={{ fontSize: 12, color: SB2_MUTED, margin: '8px 0 0' }}>
+                    This is a development build. Bump these images in the compose files and test
+                    them before the next release.
+                  </p>
                 </div>
               </div>
             </div>
@@ -1152,8 +1187,11 @@ export function Sb2Dashboard() {
           )}
 
           {/* Version info */}
-          {upgrade && !upgrade.hasUpdates && (
-            <p style={styles.muted}>All services are up to date.</p>
+          {upgrade?.kind === 'release' && !upgrade.updateAvailable && (
+            <p style={styles.muted}>SuperBase² {upgrade.current} is up to date.</p>
+          )}
+          {upgrade?.kind === 'images' && !upgrade.hasUpdates && (
+            <p style={styles.muted}>All services match upstream's pins.</p>
           )}
         </main>
 
