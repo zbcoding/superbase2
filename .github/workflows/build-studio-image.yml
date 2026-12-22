@@ -13,6 +13,10 @@ on:
       - 'apps/design-system/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/build-studio-image.yml'
+      # Not part of the image, but this workflow is what deploys the test app.
+      - 'docker/docker-compose.coolify.yml'
+      - 'docker/superbase2/**'
+      - '!docker/superbase2/**/*.md'
   workflow_dispatch: # allow manual trigger
 
 concurrency:

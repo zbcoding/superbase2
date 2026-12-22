@@ -155,7 +155,7 @@ Coolify expects a single compose file — it does not support the multi-file `-f
 
 10. Deploy — Coolify pulls the pre-built Studio image from ghcr.io (fast, no build step).
 
-11. (Maintainers, optional) **Redeploy a development test app from CI.** `.github/workflows/build-studio-image.yml` builds the Studio image on pushes to `development` (`:development`) that touch Studio, then calls the Coolify deploy webhook. The `development` branch runs `:development` by default, so the app needs no `STUDIO_IMAGE_TAG`. Add GitHub secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and `COOLIFY_TOKEN` (a Coolify API token with deploy access). With auto-deploy on, a push deploys twice: Coolify deploys the compose and agent right away with the previous Studio image, then the webhook redeploys once CI has pushed the new one.
+11. (Maintainers, optional) **Redeploy a development test app from CI.** `.github/workflows/build-studio-image.yml` builds the Studio image on pushes to `development` (`:development`) that touch Studio, `docker-compose.coolify.yml` or `docker/superbase2/`, then calls the Coolify deploy webhook. The `development` branch runs `:development` by default, so the app needs no `STUDIO_IMAGE_TAG`. Add GitHub secrets `COOLIFY_WEBHOOK` (the app's deploy webhook URL) and `COOLIFY_TOKEN` (a Coolify API token with deploy access). Turn off **Auto Deploy** on that app. Otherwise a push deploys twice: Coolify deploys the compose and agent right away with the previous Studio image, then the webhook redeploys once CI has pushed the new one.
 
 ### What happens on first boot
 
