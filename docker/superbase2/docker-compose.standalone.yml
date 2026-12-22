@@ -272,7 +272,7 @@ services:
 
   kong:
     container_name: supabase-kong
-    image: kong/kong:3.9.1
+    image: kong/kong:3.9.5
     restart: unless-stopped
     networks:
       default:
@@ -317,7 +317,7 @@ services:
 
   auth:
     container_name: supabase-auth
-    image: supabase/gotrue:v2.186.0
+    image: supabase/gotrue:v2.200.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:9999/health"]
@@ -333,6 +333,11 @@ services:
       API_EXTERNAL_URL: ${API_EXTERNAL_URL:-http://localhost:8000}
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
+      # Without an idle pool size, Auth opens a new database connection for every query
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+      # Close idle connections after 1s: Auth doesn't detect connections that Postgres closed
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: 1s
       GOTRUE_SITE_URL: ${SITE_URL:-http://localhost:3000}
       GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS:-}
       GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-false}
@@ -361,8 +366,13 @@ services:
 
   rest:
     container_name: supabase-rest
-    image: postgrest/postgrest:v14.5
+    image: postgrest/postgrest:v14.18
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "postgrest", "--ready"]
+      timeout: 5s
+      interval: 5s
+      retries: 3
     depends_on:
       db:
         condition: service_healthy
@@ -372,9 +382,11 @@ services:
       PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
       PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
       PGRST_DB_ANON_ROLE: anon
+      # `postgrest --ready` (the healthcheck) queries the admin server
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
       # Do NOT set JWT_JWKS unless it contains valid JWKS JSON — empty string will crash.
       PGRST_JWT_SECRET: ${JWT_SECRET}
-      PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_SECRET: ${JWT_SECRET}
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}
     command: ["postgrest"]
@@ -383,7 +395,7 @@ services:
 
   realtime:
     container_name: realtime-dev.supabase-realtime
-    image: supabase/realtime:v2.76.5
+    image: supabase/realtime:v2.190.20
     restart: unless-stopped
     depends_on:
       db:
@@ -405,25 +417,34 @@ services:
       DB_ENC_KEY: supabaserealtime
       API_JWT_SECRET: ${JWT_SECRET}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      # Required: Realtime doesn't start without it
+      METRICS_JWT_SECRET: ${JWT_SECRET}
       ERL_AFLAGS: -proto_dist inet_tcp
-      DNS_NODES: "''"
+      # Single node: keep the internal RPC listener off the Docker network and
+      # disable cluster peer discovery.
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
       RLIMIT_NOFILE: "10000"
       APP_NAME: realtime
       SEED_SELF_HOST: "true"
       RUN_JANITOR: "true"
       DISABLE_HEALTHCHECK_LOGGING: "true"
+    volumes:
+      # Generates a random Erlang cookie per start
+      - ../volumes/realtime/docker-entrypoint.sh:/docker-entrypoint.sh:ro,z
+    # Overriding entrypoint clears the image's default command, so restore it.
+    entrypoint: ["/bin/sh", "/docker-entrypoint.sh"]
+    command: ["/app/bin/server"]
 
   # ─── Storage ──────────────────────────────────────────────────────────────
 
   storage:
     container_name: supabase-storage
-    image: supabase/storage-api:v1.37.8
+    image: supabase/storage-api:v1.112.8
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
-      rest:
-        condition: service_started
       imgproxy:
         condition: service_started
     healthcheck:
@@ -434,11 +455,11 @@ services:
     environment:
       ANON_KEY: ${ANON_KEY}
       SERVICE_KEY: ${SERVICE_ROLE_KEY}
-      POSTGREST_URL: http://rest:3000
       AUTH_JWT_SECRET: ${JWT_SECRET}
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
       REQUEST_ALLOW_X_FORWARDED_PATH: "true"
       FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
       STORAGE_BACKEND: file
       GLOBAL_S3_BUCKET: ${GLOBAL_S3_BUCKET:-stub}
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
@@ -455,7 +476,7 @@ services:
 
   imgproxy:
     container_name: supabase-imgproxy
-    image: darthsim/imgproxy:v3.30.1
+    image: ghcr.io/imgproxy/imgproxy:v4.0.25
     restart: unless-stopped
     volumes:
       - ../volumes/storage:/var/lib/storage:z
@@ -467,16 +488,22 @@ services:
     environment:
       IMGPROXY_BIND: ":5001"
       IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
-      IMGPROXY_USE_ETAG: "true"
-      IMGPROXY_ENABLE_WEBP_DETECTION: ${IMGPROXY_ENABLE_WEBP_DETECTION:-true}
+      IMGPROXY_USE_ETAG: "false"
+      IMGPROXY_AUTO_WEBP: ${IMGPROXY_AUTO_WEBP:-true}
+      IMGPROXY_JPEG_PROGRESSIVE: "true"
+      IMGPROXY_FORMAT_QUALITY: jpeg=80,avif=62,webp=80
+      # Source limits. All frames of an animation count toward the resolution
       IMGPROXY_MAX_SRC_RESOLUTION: 16.8
+      IMGPROXY_MAX_SRC_FILE_SIZE: 52428800
+      IMGPROXY_MAX_ANIMATION_FRAMES: 150
 
   # ─── postgres-meta ────────────────────────────────────────────────────────
 
   meta:
     container_name: supabase-meta
-    image: supabase/postgres-meta:v0.95.2
+    image: supabase/postgres-meta:v1.1.1
     restart: unless-stopped
+    init: true
     depends_on:
       db:
         condition: service_healthy
@@ -493,8 +520,14 @@ services:
 
   functions:
     container_name: supabase-edge-functions
-    image: supabase/edge-runtime:v1.70.3
+    image: supabase/edge-runtime:v1.82.0
+    mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'"]
+      timeout: 5s
+      interval: 5s
+      retries: 3
     volumes:
       - ../volumes/functions:/home/deno/functions:Z
       - deno-cache:/root/.cache/deno
@@ -511,13 +544,22 @@ services:
       SUPABASE_SECRET_KEYS: "{\"default\":\"${SUPABASE_SECRET_KEY:-}\"}"
       SUPABASE_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-postgres}
       VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT:-true}"
-    command: ["start", "--main-service", "/home/deno/functions/main"]
+    command:
+      [
+        "start",
+        "--user-worker-request-idle-timeout",
+        "150000",
+        "--event-worker",
+        "/home/deno/functions/main/events",
+        "--main-service",
+        "/home/deno/functions/main"
+      ]
 
   # ─── Analytics (Logflare) ─────────────────────────────────────────────────
 
   analytics:
     container_name: supabase-analytics
-    image: supabase/logflare:1.31.2
+    image: supabase/logflare:1.56.0
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "http://localhost:4000/health"]
@@ -542,11 +584,15 @@ services:
       POSTGRES_BACKEND_URL: postgresql://supabase_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-db}:${POSTGRES_PORT:-5432}/_supabase
       POSTGRES_BACKEND_SCHEMA: _analytics
       LOGFLARE_FEATURE_FLAG_OVERRIDE: multibackend=true
+      # No load balancer to withdraw from: shut down right away on SIGTERM
+      LOGFLARE_SHUTDOWN_WITHDRAWAL_TIMEOUT_MS: "0"
 
   # ─── Postgres ─────────────────────────────────────────────────────────────
 
   db:
     container_name: supabase-db
+    # Stays on Postgres 15: Postgres 17 can't start on an existing 15 data
+    # directory (see utils/upgrade-pg17.sh).
     image: supabase/postgres:15.8.1.085
     restart: unless-stopped
     volumes:
@@ -585,7 +631,7 @@ services:
 
   vector:
     container_name: supabase-vector
-    image: timberio/vector:0.53.0-alpine
+    image: timberio/vector:0.62.0-alpine
     restart: unless-stopped
     volumes:
       - ../volumes/logs/vector.yml:/etc/vector/vector.yml:ro,z
@@ -597,6 +643,9 @@ services:
       retries: 3
     environment:
       LOGFLARE_PUBLIC_ACCESS_TOKEN: ${LOGFLARE_PUBLIC_ACCESS_TOKEN}
+      # Vector 0.57+ doesn't expand ${VAR} in vector.yml by default. Without this
+      # the sinks send the literal text as the API key and logs stop arriving.
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: "true"
     command: ["--config", "/etc/vector/vector.yml"]
     security_opt:
       - "label=disable"
@@ -605,7 +654,7 @@ services:
 
   supavisor:
     container_name: supabase-pooler
-    image: supabase/supavisor:2.7.4
+    image: supabase/supavisor:2.10.6
     restart: unless-stopped
     ports:
       - ${POSTGRES_PORT:-5432}:5432

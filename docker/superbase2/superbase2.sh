@@ -837,7 +837,8 @@ SELECT format('GRANT anon, authenticated, service_role TO %I WITH INHERIT FALSE,
 SELECT format('GRANT SET ON PARAMETER log_min_messages TO %I', :'rt') \gexec
 SELECT 'CREATE ROLE supabase_realtime_admin WITH NOINHERIT NOLOGIN NOREPLICATION'
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supabase_realtime_admin') \gexec
-GRANT supabase_realtime_admin TO postgres;
+-- Not to postgres: Realtime revokes that membership cluster-wide (main-stack
+-- tenant migration 20260707120000), and a grant here would restore it.
 SELECT format('GRANT supabase_realtime_admin TO %I', :'rt') \gexec
 -- Mark both project roles for the login trigger installed by
 -- _block_project_roles_in_main_dbs. The groups hold no privileges. The login
@@ -903,11 +904,27 @@ CREATE EVENT TRIGGER sb2_realtime_schema_usage ON ddl_command_end
   EXECUTE FUNCTION extensions.sb2_realtime_schema_usage();
 -- Schemas that exist now.
 SELECT extensions.sb2_realtime_grant_usage();
--- Tenant migration 20240401105812 needs superuser for its role work, which is
--- done above; mark it applied (the tables it re-owns are dropped by a later one).
+-- Tenant migrations that only a superuser can run. One failing stops all later
+-- ones and breaks Postgres Changes, so mark them applied:
+--   20240401105812: its role work is done above (the tables it re-owns are
+--     dropped by a later one).
+--   20260707120000: revokes supabase_realtime_admin from postgres, which the
+--     main stack's Realtime does for the whole cluster, and gives Realtime's
+--     objects to supabase_realtime_admin. The project role works with either
+--     owner.
+--   20260914120000: the grants below.
 CREATE TABLE IF NOT EXISTS realtime.schema_migrations (version bigint PRIMARY KEY, inserted_at timestamp(0));
 SELECT format('ALTER TABLE realtime.schema_migrations OWNER TO %I', :'rt') \gexec
-INSERT INTO realtime.schema_migrations VALUES (20240401105812, now()) ON CONFLICT DO NOTHING;
+INSERT INTO realtime.schema_migrations
+  VALUES (20240401105812, now()), (20260707120000, now()), (20260914120000, now())
+  ON CONFLICT DO NOTHING;
+REVOKE CREATE ON SCHEMA realtime FROM postgres;
+ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA realtime
+  GRANT SELECT, INSERT ON TABLES TO postgres WITH GRANT OPTION;
+-- Realtime creates this table on its first start, so new projects get the grant
+-- on their second.
+SELECT 'GRANT SELECT, INSERT ON realtime.messages TO postgres WITH GRANT OPTION'
+ WHERE to_regclass('realtime.messages') IS NOT NULL \gexec
 
 -- Existing projects: hand Realtime's objects (created while it ran as
 -- supabase_admin) to the new role. Objects Realtime itself gave to
@@ -2287,6 +2304,11 @@ cmd_rebuild_kong() {
           allow:
             - admin-${proj}
             - anon-${proj}
+      - name: post-function
+        config:
+          header_filter:
+            # YAML alias of the base config's &sandbox_response
+            - *sandbox_response
 
   ## GraphQL routes for $proj
   - name: graphql-v1-${proj}
@@ -2427,8 +2449,11 @@ cmd_rebuild_kong() {
               if auth == nil or auth == "" or auth:find("^%s*$") then
                 kong.service.request.clear_header("authorization")
               end
+          header_filter:
+            - *sandbox_response
 
   ## Functions routes for $proj
+  ## No cors plugin, as in the base config: functions handle CORS themselves.
   - name: functions-v1-${proj}
     url: http://functions-${proj}:9000/
     # Limit inactivity between reads, leaving 10s for the runtime's 150s idle timeout.
@@ -2438,8 +2463,15 @@ cmd_rebuild_kong() {
         strip_path: true
         paths:
           - /project/${ref}/functions/v1/
+      - name: functions-v1-metrics-blocked-${proj}
+        expression: 'http.path == "/project/${ref}/functions/v1/_internal/metrics"'
+        priority: 100
+        plugins:
+          - name: request-termination
+            config:
+              status_code: 404
+              message: "Requested function was not found"
     plugins:
-      - name: cors
       # Projects have no sb_ keys to translate; just drop a client-supplied
       # sb-api-key so it can't pose as one Kong set (base config anti-spoof).
       - name: request-transformer
@@ -2447,6 +2479,10 @@ cmd_rebuild_kong() {
           remove:
             headers:
               - "sb-api-key"
+      - name: post-function
+        config:
+          header_filter:
+            - *sandbox_response
 
   ## pg-meta routes for $proj
   - name: meta-${proj}

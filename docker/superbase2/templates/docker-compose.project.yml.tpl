@@ -19,7 +19,7 @@ services:
 
   auth-{{PROJECT_NAME}}:
     container_name: supabase-{{PROJECT_NAME}}-auth
-    image: ${GOTRUE_IMAGE:-supabase/gotrue:v2.186.0}
+    image: ${GOTRUE_IMAGE:-supabase/gotrue:v2.200.0}
     labels: *sb2-labels
     restart: unless-stopped
     networks:
@@ -50,6 +50,11 @@ services:
 
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/{{PROJECT_DB}}
+      # Without an idle pool size, Auth opens a new database connection for every query
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+      # Close idle connections after 1s: Auth doesn't detect connections that Postgres closed
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: 1s
 
       GOTRUE_SITE_URL: ${SITE_URL}
       GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
@@ -87,19 +92,28 @@ services:
 
   rest-{{PROJECT_NAME}}:
     container_name: supabase-{{PROJECT_NAME}}-rest
-    image: ${POSTGREST_IMAGE:-postgrest/postgrest:v14.6}
+    image: ${POSTGREST_IMAGE:-postgrest/postgrest:v14.18}
     labels: *sb2-labels
     restart: unless-stopped
     networks:
       - supabase_default
+    healthcheck:
+      test: ["CMD", "postgrest", "--ready"]
+      timeout: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+      retries: 3
     environment:
       PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/{{PROJECT_DB}}
       PGRST_DB_SCHEMAS: ${PGRST_DB_SCHEMAS:-public,storage,graphql_public}
       PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
       PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
       PGRST_DB_ANON_ROLE: anon
+      # `postgrest --ready` (the healthcheck) queries the admin server
+      PGRST_ADMIN_SERVER_PORT: 3001
+      PGRST_ADMIN_SERVER_HOST: localhost
       PGRST_JWT_SECRET: ${PROJECT_JWT_SECRET}
-      PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_SECRET: ${PROJECT_JWT_SECRET}
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
     command:
@@ -110,7 +124,7 @@ services:
   realtime-{{PROJECT_NAME}}:
     # Container name includes tenant ID — Realtime parses subdomain for tenant
     container_name: realtime-{{PROJECT_NAME}}.supabase-realtime
-    image: ${REALTIME_IMAGE:-supabase/realtime:v2.76.5}
+    image: ${REALTIME_IMAGE:-supabase/realtime:v2.190.20}
     labels: *sb2-labels
     restart: unless-stopped
     networks:
@@ -139,12 +153,14 @@ services:
       DB_AFTER_CONNECT_QUERY: 'SET search_path TO _realtime'
       DB_ENC_KEY: ${PROJECT_DB_ENC_KEY}
       API_JWT_SECRET: ${PROJECT_JWT_SECRET}
-      # Required (fetch_env!) by upstream's current Realtime (v2.134.10);
-      # the older v2.76.5 pin ignores it.
+      # Required: Realtime doesn't start without it
       METRICS_JWT_SECRET: ${PROJECT_JWT_SECRET}
       SECRET_KEY_BASE: ${PROJECT_SECRET_KEY_BASE}
       ERL_AFLAGS: -proto_dist inet_tcp
-      DNS_NODES: "''"
+      # Single node: keep the internal RPC listener off the Docker network and
+      # disable cluster peer discovery, so projects' nodes never see each other.
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
       RLIMIT_NOFILE: "10000"
       APP_NAME: realtime
       SEED_SELF_HOST: "true"
@@ -156,10 +172,22 @@ services:
       SLOT_NAME_SUFFIX: ${PROJECT_REALTIME_SLOT_SUFFIX}
       RUN_JANITOR: "true"
       DISABLE_HEALTHCHECK_LOGGING: "true"
+    # A random Erlang cookie per start instead of the one baked into the public
+    # image, which every other project's node would also accept (upstream does
+    # this in volumes/realtime/docker-entrypoint.sh).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        RELEASE_COOKIE="$$(openssl rand -hex 28)" || exit 1
+        export RELEASE_COOKIE
+        exec /usr/bin/tini -s -g -- /app/run.sh "$$@"
+      - realtime
+    command: ["/app/bin/server"]
 
   storage-{{PROJECT_NAME}}:
     container_name: supabase-{{PROJECT_NAME}}-storage
-    image: ${STORAGE_IMAGE:-supabase/storage-api:v1.44.11}
+    image: ${STORAGE_IMAGE:-supabase/storage-api:v1.112.8}
     labels: *sb2-labels
     restart: unless-stopped
     networks:
@@ -182,11 +210,11 @@ services:
     environment:
       ANON_KEY: ${PROJECT_ANON_KEY}
       SERVICE_KEY: ${PROJECT_SERVICE_ROLE_KEY}
-      POSTGREST_URL: http://rest-{{PROJECT_NAME}}:3000
       AUTH_JWT_SECRET: ${PROJECT_JWT_SECRET}
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/{{PROJECT_DB}}
       REQUEST_ALLOW_X_FORWARDED_PATH: "true"
       FILE_SIZE_LIMIT: 52428800
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
       STORAGE_BACKEND: file
       GLOBAL_S3_BUCKET: ${GLOBAL_S3_BUCKET:-stub}
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
@@ -209,7 +237,7 @@ services:
   # (filter_disabled_services in superbase2.sh).
   imgproxy-{{PROJECT_NAME}}:
     container_name: supabase-{{PROJECT_NAME}}-imgproxy
-    image: ${IMGPROXY_IMAGE:-darthsim/imgproxy:v3.30.1}
+    image: ${IMGPROXY_IMAGE:-ghcr.io/imgproxy/imgproxy:v4.0.25}
     labels: *sb2-labels
     restart: unless-stopped
     networks:
@@ -226,15 +254,21 @@ services:
     environment:
       IMGPROXY_BIND: ":5001"
       IMGPROXY_LOCAL_FILESYSTEM_ROOT: /
-      IMGPROXY_USE_ETAG: "true"
+      IMGPROXY_USE_ETAG: "false"
       IMGPROXY_AUTO_WEBP: ${IMGPROXY_ENABLE_WEBP_DETECTION:-true}
+      IMGPROXY_JPEG_PROGRESSIVE: "true"
+      IMGPROXY_FORMAT_QUALITY: jpeg=80,avif=62,webp=80
+      # Source limits. All frames of an animation count toward the resolution
       IMGPROXY_MAX_SRC_RESOLUTION: 16.8
+      IMGPROXY_MAX_SRC_FILE_SIZE: 52428800
+      IMGPROXY_MAX_ANIMATION_FRAMES: 150
 
   meta-{{PROJECT_NAME}}:
     container_name: supabase-{{PROJECT_NAME}}-meta
-    image: ${POSTGRES_META_IMAGE:-supabase/postgres-meta:v0.95.2}
+    image: ${POSTGRES_META_IMAGE:-supabase/postgres-meta:v1.1.1}
     labels: *sb2-labels
     restart: unless-stopped
+    init: true
     networks:
       - supabase_default
     healthcheck:
@@ -279,9 +313,17 @@ services:
 
   functions-{{PROJECT_NAME}}:
     container_name: supabase-{{PROJECT_NAME}}-functions
-    image: ${EDGE_RUNTIME_IMAGE:-supabase/edge-runtime:v1.71.2}
+    image: ${EDGE_RUNTIME_IMAGE:-supabase/edge-runtime:v1.82.0}
     labels: *sb2-labels
     restart: unless-stopped
+    mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/9000'"]
+      timeout: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 2s
+      retries: 3
     # User code: kept off the shared stack network (see
     # _connect_functions_network in superbase2.sh). Only Kong and Postgres
     # are reachable on this one.
