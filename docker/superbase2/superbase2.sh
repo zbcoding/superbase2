@@ -1106,6 +1106,26 @@ BEGIN
   END IF;
 END \$\$;
 
+-- A database restored or imported as another role can leave GoTrue's enums and
+-- helper functions owned by that role. GoTrue's migrations alter them, which
+-- only the owner may do, so Auth would crash on its next upgrade.
+DO \$\$
+DECLARE
+  obj record;
+BEGIN
+  FOR obj IN
+    SELECT 'TYPE' AS kind, oid::regtype::text AS name FROM pg_type
+    WHERE typnamespace = 'auth'::regnamespace AND typtype = 'e'
+      AND typowner <> 'supabase_auth_admin'::regrole
+    UNION ALL
+    SELECT 'FUNCTION', oid::regprocedure::text FROM pg_proc
+    WHERE pronamespace = 'auth'::regnamespace AND proname IN ('uid', 'role', 'email', 'jwt')
+      AND proowner <> 'supabase_auth_admin'::regrole
+  LOOP
+    EXECUTE format('ALTER %s %s OWNER TO supabase_auth_admin', obj.kind, obj.name);
+  END LOOP;
+END \$\$;
+
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS pgjwt WITH SCHEMA extensions;
