@@ -21,7 +21,10 @@ Maintain docs.local/papercuts.md, a global log shared by all sessions of anythin
 - The agent image is `node:22-alpine` with BusyBox tools (no `flock -w`, no `bun`). `superbase2.sh` must run there and on a plain host.
 
 ## Git and deploy
-- Branch `development`, rebased on `upstream/master` (supabase/supabase). Don't push: the user pushes, force-pushing after rebases.
+- Branch `development`, on top of `upstream/master` (supabase/supabase). Don't push unless the user asks.
+- Until the first final release (`0.1.0`), bring in upstream by rebasing, then force `release-test` to the next candidate once, since CI can only fast-forward it. After `0.1.0`, merge upstream and never rebase: other people's checkouts follow `master`, and `./superbase2.sh update` and CI only fast-forward it.
+- Upgrading Supabase images: take the pins and the settings they need from upstream's `docker-compose*.yml`, `docker/CHANGELOG.md` and `docker/volumes/`. Update `docker-compose.coolify.yml`, `docker-compose.standalone.yml` (Postgres stays 15 there), the project template, `kong-base.yml.tpl`, the per-project routes in `superbase2.sh`, and the copies in `agent/configs/` (`kong/temp.yml` is upstream's `kong.yml` verbatim).
+- Then upgrade a stack with projects in place from the old version, and test Postgres Changes in a project. Each project's Realtime runs as a non-superuser role, so a new tenant migration that needs superuser stops there while the main stack works (see the skipped versions in `_ensure_realtime_db`).
 - Server facts (app UUID, secrets present, projects, limits) are in `docs.local/coolify-server.md`; read that before logging in to the server.
 
 ## Branches and releases
