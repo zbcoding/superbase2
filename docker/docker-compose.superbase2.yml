@@ -52,7 +52,7 @@ services:
   studio:
     # :development on the development branch; docker/superbase2/release.sh
     # pins the release version in each tagged commit.
-    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-development}
+    image: ghcr.io/zbcoding/superbase2-studio:${STUDIO_IMAGE_TAG:-0.1.0-rc.3}
     # To build from source instead, comment out the image line above and uncomment:
     # build:
     #   context: ..
